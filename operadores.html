@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#c00000">
+<title>Operadores · Controle Geral</title>
+<link rel="manifest" href="operadores.webmanifest">
+<link rel="icon" href="logo-mann.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{ color-scheme:light;
+  --bg:#f2f2f0; --surface:#fff; --surface-2:#e7e7e5; --border:#d2d2cf; --text:#161616; --text-muted:#61615f;
+  --accent:#c00000; --accent-ink:#fff; --good:#2f8f5b; --good-bg:#e3f3ea; --warn:#b8790f; --warn-bg:#faf0dc; --bad:#c00000; --bad-bg:#fbe4e4; --info:#1f5ea8; --info-bg:#e6f0fb;
+  --display:'Barlow Condensed',sans-serif; --body:'IBM Plex Sans',sans-serif; --mono:'IBM Plex Mono',monospace; }
+@media (prefers-color-scheme:dark){ :root{ color-scheme:dark;
+  --bg:#121212; --surface:#1c1c1c; --surface-2:#262626; --border:#3a3a3a; --text:#efefee; --text-muted:#a3a3a1;
+  --accent:#e23a3a; --accent-ink:#160404; --good:#57b586; --good-bg:#1c2f26; --warn:#e0af3f; --warn-bg:#332a15; --bad:#e26a6a; --bad-bg:#332019; --info:#7fb2f0; --info-bg:#172b45; } }
+*{box-sizing:border-box;}
+html,body{margin:0;min-height:100%;}
+body{background:var(--bg);color:var(--text);font:16px/1.45 var(--body);-webkit-text-size-adjust:100%;}
+button,input,select{font:inherit;color:inherit;}
+button{cursor:pointer;}
+[hidden]{display:none!important;}
+h1,h2,h3,.disp{font-family:var(--display);text-transform:uppercase;letter-spacing:.02em;font-weight:700;margin:0;}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;}
+.mini{font-size:13px;color:var(--text-muted);}
+.sp{flex:1;}
+.btn{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:10px 16px;font-weight:600;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--text);}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+.btn.good{background:var(--good);border-color:var(--good);color:#fff;}
+.btn.big{min-height:62px;font-size:18px;padding:12px 22px;border-radius:12px;}
+.btn.sm{min-height:36px;padding:5px 12px;font-size:13px;border-radius:8px;}
+.btn[disabled]{opacity:.45;cursor:not-allowed;}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;}
+.badge.good{background:var(--good-bg);color:var(--good);} .badge.warn{background:var(--warn-bg);color:var(--warn);}
+.badge.bad{background:var(--bad-bg);color:var(--bad);} .badge.info{background:var(--info-bg);color:var(--info);} .badge.mute{background:var(--surface-2);color:var(--text-muted);}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;}
+.hintbox{border-radius:10px;padding:10px 14px;font-size:14px;background:var(--info-bg);color:var(--info);}
+.hintbox.warn{background:var(--warn-bg);color:var(--warn);} .hintbox.bad{background:var(--bad-bg);color:var(--bad);} .hintbox.good{background:var(--good-bg);color:var(--good);}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;}
+input,select{width:100%;padding:12px 13px;border:1px solid var(--border);border-radius:10px;background:var(--surface);min-height:48px;font-size:17px;}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;}
+.field{display:flex;flex-direction:column;}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.fgrid .full{grid-column:1/-1;}
+.scroll{padding:16px 20px 28px;}
+.ico{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+.vazio{display:grid;place-items:center;text-align:center;border:2px dashed var(--border);border-radius:14px;padding:30px;color:var(--text-muted);}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.acts{display:flex;gap:10px;flex-wrap:wrap;}
+.path{font:12.5px var(--mono);color:var(--text-muted);overflow-wrap:anywhere;}
+
+/* entrada */
+.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,var(--bg),var(--surface-2));}
+.login .card{width:min(440px,100%);padding:28px;box-shadow:0 10px 30px rgba(0,0,0,.08);}
+.login h1{font-size:34px;margin:6px 0 2px;}
+.login .brand{font:600 13px var(--mono);color:var(--accent);letter-spacing:.14em;}
+
+/* operador */
+.ophead{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--surface);border-bottom:3px solid var(--accent);flex-wrap:wrap;}
+.ophead .quem{display:flex;flex-direction:column;line-height:1.15;}
+.ophead .quem b{font:700 24px var(--display);text-transform:uppercase;}
+.vchip{font:700 20px var(--display);background:var(--accent);color:var(--accent-ink);padding:5px 14px;border-radius:9px;letter-spacing:.04em;}
+.maintabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 20px 0;}
+.maintabs button{display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px;border-radius:14px;border:2px solid var(--border);background:var(--surface);font:700 24px var(--display);text-transform:uppercase;letter-spacing:.03em;}
+.maintabs button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+.maintabs .n{background:var(--accent);color:var(--accent-ink);border-radius:99px;font:700 15px var(--body);padding:1px 10px;}
+.maintabs button.on .n{background:#fff;color:var(--accent);}
+.subtabs{display:flex;gap:8px;padding:12px 20px 0;overflow-x:auto;}
+.subtabs button{border:1px solid var(--border);background:var(--surface);border-radius:99px;padding:10px 20px;font-weight:600;min-height:46px;white-space:nowrap;font-size:16px;}
+.subtabs button.on{background:var(--text);border-color:var(--text);color:var(--bg);}
+.md{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);gap:16px;padding:14px 20px 28px;align-items:start;}
+.tl{display:grid;gap:10px;align-content:start;}
+.tcard{text-align:left;width:100%;display:grid;gap:5px;background:var(--surface);border:2px solid var(--border);border-radius:14px;padding:13px 15px;}
+.tcard.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent);}
+.tcard .top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.tcard .hora{font:600 20px var(--mono);}
+.tcard .cli{font:700 22px var(--display);text-transform:uppercase;line-height:1.1;}
+.dots{display:flex;gap:6px;margin-top:3px;flex-wrap:wrap;}
+.dots span{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--surface-2);color:var(--text-muted);}
+.dots span.ok{background:var(--good-bg);color:var(--good);} .dots span.no{background:var(--bad-bg);color:var(--bad);}
+.det{display:grid;gap:14px;align-content:start;}
+.det h2{font-size:30px;line-height:1.05;}
+.meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;}
+.meta div{display:flex;flex-direction:column;} .meta b{font-size:17px;} .meta span{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);}
+.step{display:grid;grid-template-columns:46px minmax(0,1fr);gap:14px;border:2px solid var(--border);border-radius:14px;padding:14px;background:var(--surface);}
+.step.done{border-color:var(--good);}
+.step .num{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:700 22px var(--display);background:var(--surface-2);}
+.step.done .num{background:var(--good);color:#fff;}
+.step h3{font-size:22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.step .body{display:grid;gap:10px;margin-top:8px;}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;}
+.th{position:relative;width:96px;height:72px;border-radius:9px;overflow:hidden;border:1px solid var(--border);background:var(--surface-2);}
+.th img{width:100%;height:100%;object-fit:cover;display:block;}
+.th button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;}
+.fileline{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:10px;padding:10px 14px;background:var(--bg);flex-wrap:wrap;}
+.leg{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);}
+.leg .p{width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;}
+.lista{display:grid;gap:10px;align-content:start;}
+.crow{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;flex-wrap:wrap;}
+.crow .grow{flex:1;min-width:200px;}
+.crow b{font-size:17px;}
+
+/* administrador */
+.adm{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh;}
+.side{background:var(--surface);border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow:auto;}
+.side .brand{font:700 22px var(--display);text-transform:uppercase;padding:4px 10px 10px;border-bottom:3px solid var(--accent);margin-bottom:8px;}
+.side button,.side a{text-align:left;border:0;background:transparent;padding:11px 12px;border-radius:9px;font-weight:600;display:flex;align-items:center;gap:10px;justify-content:space-between;text-decoration:none;color:var(--text);}
+.side button.on{background:var(--text);color:var(--bg);}
+.side .n{background:var(--bad);color:#fff;border-radius:99px;font-size:12px;padding:1px 8px;}
+.adm .main{padding:18px 22px 40px;display:flex;flex-direction:column;gap:16px;min-width:0;}
+.adm h2{font-size:30px;}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;}
+.kpi .l{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:6px;}
+.kpi .v{font:600 28px var(--mono);line-height:1.1;}
+.board{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:12px;overflow:auto;padding-bottom:6px;}
+.col{background:var(--surface-2);border-radius:12px;padding:10px;display:grid;gap:9px;align-content:start;}
+.col .vh{display:flex;justify-content:space-between;align-items:baseline;gap:6px;} .col .vh b{font:700 24px var(--display);}
+.pc{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;display:grid;gap:4px;}
+table{width:100%;border-collapse:collapse;font-size:14.5px;}
+th{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.tw{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:auto;}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.dlg-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;display:grid;place-items:center;padding:16px;}
+.dlg{background:var(--surface);border-radius:16px;padding:22px;width:min(560px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);}
+.dlg h3{font-size:26px;margin-bottom:12px;}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#161616;color:#fff;padding:12px 20px;border-radius:12px;z-index:200;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:90vw;}
+#toast.bad{background:var(--bad);color:#fff;}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:150;display:grid;place-items:center;color:#fff;font-weight:600;text-align:center;padding:20px;}
+.spin{width:46px;height:46px;border:5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:gira 1s linear infinite;margin:0 auto 14px;}
+@keyframes gira{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){ .spin{animation:none;} }
+@media (max-width:860px){
+  .md{grid-template-columns:1fr;}
+  .adm{grid-template-columns:1fr;} .side{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--border);padding:8px;position:static;height:auto;} .side .brand{display:none;} .side button,.side a{white-space:nowrap;}
+  .fgrid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="host"></div>
+<div id="toast" hidden></div>
+<div id="busy" hidden><div><div class="spin"></div><div id="busy-t">Enviando…</div></div></div>
+
+<script>
+const SUPABASE_URL = "https://vjbyyjfmilmeyzeiinxf.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_HgnI-KSEvq1PJet6fmrV_g_MRf6HK4M";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const BUCKET = 'painel-arquivos';
+const DOM_LOGIN = '@usuario.controle-geral.app';
+const ABAS_OPERADOR = ['op_app', 'lancar_fotos', 'lancar_nfe'];
+
+const $ = (s, r=document)=>r.querySelector(s), $$ = (s, r=document)=>[...r.querySelectorAll(s)];
+const esc = s=>String(s ?? '').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const dBR = iso=>iso ? String(iso).slice(0,10).split('-').reverse().join('/') : '';
+const p2 = n=>String(n).padStart(2, '0');
+const isoHoje = ()=>{ const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`; };
+const somaDias = (iso, n)=>{ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`; };
+const DIAS_SEM = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const diaTxt = iso=>{ const d = new Date(iso + 'T12:00:00'); return `${DIAS_SEM[d.getDay()]}, ${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}`; };
+const safeName = s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w.\- ]+/g,'_').trim();
+const ICO = {
+  trat:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+  nota:'<svg class="ico" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>',
+  cam:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  usb:'<svg class="ico" viewBox="0 0 24 24"><path d="M12 3v14M12 17a2.5 2.5 0 1 0 0 .01M12 8l-4 3v3M12 11l4-2v3"/><rect x="7" y="19" width="10" height="2" rx="1"/></svg>',
+  pdf:'<svg class="ico" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/></svg>',
+  rota:'<svg class="ico" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></svg>',
+};
+function toast(m, bad){ const t = $('#toast'); t.textContent = m; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(()=>t.hidden = true, bad ? 6000 : 3200); }
+function modal(html){ $('#host').innerHTML = `<div class="dlg-bg" data-a="fechar-bg"><div class="dlg">${html}</div></div>`; }
+const fechar = ()=>{ $('#host').innerHTML = ''; };
+function ocupado(on, txt){ $('#busy').hidden = !on; if(txt) $('#busy-t').textContent = txt; }
+const msgErro = e=>String((e && e.message) || e || 'erro desconhecido').replace(/^.*?(sem permissão)/i, '$1');
+async function comOcupado(txt, fn){ ocupado(true, txt); try{ return await fn(); }catch(e){ console.error(e); toast('Não foi possível concluir: ' + msgErro(e), true); }finally{ ocupado(false); } }
+
+async function compress(file, max=1800, q=0.82){
+  if(!file.type || !file.type.startsWith('image/')) return file;
+  try{
+    const bmp = await createImageBitmap(file); const r = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(res=>c.toBlob(b=>res(b || file), 'image/jpeg', q));
+  }catch(e){ return file; }
+}
+async function enviarStorage(path, blob, tipo){
+  const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: tipo || blob.type || 'application/octet-stream', upsert:false });
+  if(error) throw new Error('envio do arquivo: ' + error.message);
+}
+const urlCache = {};
+async function assinar(paths){
+  const novos = [...new Set(paths.filter(p=>p && !urlCache[p]))];
+  for(let i = 0; i < novos.length; i += 100){
+    const { data } = await sb.storage.from(BUCKET).createSignedUrls(novos.slice(i, i + 100), 3600);
+    (data || []).forEach(d=>{ if(d.signedUrl && d.path) urlCache[d.path] = d.signedUrl; });
+  }
+}
+async function abrirArquivo(path){
+  const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 3600);
+  if(error || !data) { toast('Não consegui abrir o arquivo: ' + msgErro(error), true); return; }
+  window.open(data.signedUrl, '_blank');
+}
+
+/* ------------------------------------------------------------ entrada */
+let P = null; // perfil de quem entrou
+function telaLogin(msg){
+  $('#app').innerHTML = `<div class="login"><form class="card" id="f-login" novalidate>
+    <div class="mini" style="font-family:var(--mono);letter-spacing:.14em;color:var(--accent);font-weight:600">MANN · EXATA</div><h1>Controle Geral</h1><p class="mini" style="margin:0 0 18px">Sistema dos operadores. Entre com o seu usuário e senha.</p>
+    <div class="field" style="margin-bottom:14px"><label>Usuário</label><input name="u" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+    <div class="field" style="margin-bottom:14px"><label>Senha</label><input name="s" type="password" autocomplete="current-password" required></div>
+    <div class="hintbox bad" id="l-err" style="margin-bottom:12px" ${msg ? '' : 'hidden'}>${esc(msg || '')}</div>
+    <button class="btn primary big" style="width:100%" type="submit">Entrar</button></form></div>`;
+  $('#f-login').onsubmit = async e=>{
+    e.preventDefault(); const f = e.target; let u = f.u.value.trim().toLowerCase(); if(!u || !f.s.value) return;
+    if(!u.includes('@')) u += DOM_LOGIN;
+    const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
+    const { error } = await sb.auth.signInWithPassword({ email: u, password: f.s.value });
+    if(error){ b.disabled = false; b.textContent = 'Entrar'; const m = $('#l-err'); m.hidden = false; m.textContent = 'Usuário ou senha incorretos.'; return; }
+    iniciar();
+  };
+}
+async function sair(){ await sb.auth.signOut(); P = null; telaLogin(); }
+async function iniciar(){
+  const { data, error } = await sb.rpc('painel_meu_perfil');
+  if(error){ await sb.auth.signOut(); telaLogin('Não foi possível verificar o seu acesso: ' + msgErro(error)); return; }
+  if(!data || data.ativo === false){ await sb.auth.signOut(); telaLogin('Este usuário não tem acesso. Fale com o administrador.'); return; }
+  P = data;
+  if(P.tipo === 'operador') return appOperador();
+  if(P.tipo === 'admin') return appAdmin();
+  await sb.auth.signOut(); telaLogin('Este usuário não é operador nem administrador. Para as outras áreas, use o Controle Geral.');
+}
+
+/* ============================================================ OPERADOR ============================================================ */
+const O = { d:null, aba:'trat', sub:'hoje', sel:{ hoje:'', amanha:'' }, rotaDia:'hoje', ocupado:false, ultimo:0 };
+async function appOperador(){
+  $('#app').innerHTML = '<div class="scroll"><div class="vazio" style="min-height:220px">Carregando…</div></div>';
+  await opCarregar(true);
+}
+async function opCarregar(primeira){
+  const { data, error } = await sb.rpc('op_meu_dia');
+  if(error){
+    if(primeira){ await sb.auth.signOut(); telaLogin('Não foi possível carregar: ' + msgErro(error)); }
+    else toast('Sem conexão com o servidor. Os dados na tela podem estar desatualizados.', true);
+    return;
+  }
+  O.d = data; O.ultimo = Date.now();
+  const paths = []; (data.dias || []).forEach(d=>(d.itens || []).forEach(it=>(it.arquivos || []).forEach(a=>{ if(/^op_(carga|carimbo)$/.test(a.tipo)) paths.push(a.path); })));
+  await assinar(paths);
+  opDesenha();
+}
+const opDia = k=>(O.d.dias || [])[k === 'hoje' ? 0 : 1] || { itens:[], publicado:false };
+const opPend = it=>!(it.exec && it.exec.concluido_em);
+function opDesenha(){
+  const d = O.d, pend = opDia('hoje').itens.filter(opPend).length;
+  const cab = `<div class="ophead"><div class="quem"><span class="mini">Operador</span><b>${esc(d.nome)}</b></div>
+    ${d.veic ? `<span class="vchip">${esc(d.veic)}</span><span class="mini">veículo desde ${dBR(d.desde)}</span>` : '<span class="badge warn">Sem veículo definido</span>'}
+    <span class="sp"></span><span class="mini">${esc(diaTxt(d.hoje))}</span>
+    <button class="btn sm" data-a="atualizar">Atualizar</button><button class="btn sm" data-a="sair">Sair</button></div>
+    <div class="maintabs"><button data-a="aba" data-v="trat" class="${O.aba==='trat'?'on':''}">${ICO.trat} Tratamentos ${pend ? `<span class="n">${pend}</span>` : ''}</button>
+      <button data-a="aba" data-v="desp" class="${O.aba==='desp'?'on':''}">${ICO.nota} Despesas</button></div>`;
+  let corpo;
+  if(!d.veic) corpo = `<div class="scroll"><div class="vazio" style="min-height:240px"><div><b style="font-size:20px">Você ainda não tem um veículo.</b><br>Peça ao escritório para indicar o veículo que você vai usar.</div></div></div>`;
+  else corpo = O.aba === 'trat' ? opTratamentos() : opDespesas();
+  $('#app').innerHTML = cab + corpo;
+}
+function opTratamentos(){
+  const h = opDia('hoje'), a = opDia('amanha');
+  const sub = (k, r, n)=>`<button data-a="sub" data-v="${k}" class="${O.sub===k?'on':''}">${r}${n!=null ? ` (${n})` : ''}</button>`;
+  const tabs = `<div class="subtabs">${sub('hoje','Hoje',h.itens.length)}${sub('amanha','Amanhã',a.itens.length)}${sub('rota','Rota')}${sub('com','Comunicados')}</div>`;
+  if(O.sub === 'rota') return tabs + opRota();
+  if(O.sub === 'com') return tabs + opComunicados();
+  const dia = O.sub, DD = opDia(dia);
+  if(!DD.publicado) return tabs + `<div class="scroll"><div class="vazio" style="min-height:200px"><div><b style="font-size:20px">A programação de ${dia==='hoje'?'hoje':'amanhã'} ainda não foi publicada.</b><br>O escritório publica no fim da tarde do dia anterior. Toque em “Atualizar” mais tarde.</div></div></div>`;
+  const lista = DD.itens, t = lista.find(x=>x.id === O.sel[dia]) || lista[0];
+  const estado = x=>{ const e = x.exec; if(e && e.concluido_em) return '<span class="badge good">Concluído</span>'; const n = (x.arquivos || []).length; return n ? '<span class="badge info">Em andamento</span>' : '<span class="badge mute">A fazer</span>'; };
+  const card = x=>{ const ar = x.arquivos || [], c = ar.some(y=>y.tipo==='op_carga'), p = ar.some(y=>y.tipo==='op_trt'), m = ar.some(y=>y.tipo==='op_carimbo');
+    return `<button class="tcard ${t && x.id===t.id ? 'sel' : ''}" data-a="sel" data-v="${esc(x.id)}"><div class="top"><span class="hora">${esc(x.hora || '–')}</span>${estado(x)}</div>
+      <div class="cli">${esc(x.cliente)}</div><div class="mini">${esc(x.cidade || '')}${x.quant ? ' · ' + esc(x.quant) : ''}</div>
+      ${dia==='hoje' ? `<div class="dots"><span class="${c?'ok':''}">Carga</span><span class="${p?'ok':''}">Pendrive</span><span class="${m?'ok':''}">Carimbos</span></div>` : `<div class="dots">${x.comunicado ? '<span class="ok">Comunicado</span>' : '<span class="no">Sem comunicado</span>'}</div>`}</button>`; };
+  const esq = lista.length ? `<div class="tl">${lista.map(card).join('')}</div>` : `<div class="vazio">Nenhum tratamento programado para o seu veículo.</div>`;
+  return tabs + `<div class="md"><div>${esq}</div><div>${t ? opDetalhe(t, dia === 'hoje') : ''}</div></div>`;
+}
+function opDetalhe(t, pode){
+  const ar = t.arquivos || [], cargas = ar.filter(a=>a.tipo==='op_carga'), carimbos = ar.filter(a=>a.tipo==='op_carimbo'), trt = ar.find(a=>a.tipo==='op_trt'), hst = ar.find(a=>a.tipo==='op_hst');
+  const fim = !!(t.exec && t.exec.concluido_em), ok1 = cargas.length > 0, ok2 = !!trt, ok3 = carimbos.length > 0, tudo = ok1 && ok2 && ok3;
+  const falta = [!ok1 && 'foto da carga', !ok2 && 'arquivo do pendrive', !ok3 && 'fotos dos carimbos'].filter(Boolean);
+  const head = `<div><div class="bar"><h2>${esc(t.cliente)}</h2>${fim ? '<span class="badge good">Concluído</span>' : ''}</div>
+    <div class="meta"><div><span>Horário</span><b class="mono">${esc(t.hora || '–')}</b></div><div><span>Cidade</span><b>${esc(t.cidade || '–')}</b></div><div><span>Quantidade</span><b>${esc(t.quant || '–')}</b></div><div><span>Material</span><b>${esc(t.material || '–')}</b></div></div></div>
+    ${t.obs ? `<div class="hintbox warn"><b>Aviso do escritório:</b> ${esc(t.obs)}</div>` : ''}
+    <div class="acts">${t.comunicado ? `<button class="btn big" data-a="pdf" data-v="${esc(t.comunicado.path)}">${ICO.pdf} Abrir comunicado</button>` : '<span class="badge bad" style="padding:12px 16px;font-size:15px">Comunicado ainda não enviado. O escritório envia no fim da tarde do dia anterior.</span>'}
+      <button class="btn big" data-a="rota-de" data-v="${pode ? 'hoje' : 'amanha'}">${ICO.rota} Como chegar</button></div>`;
+  if(!pode) return `<div class="det">${head}<div class="hintbox">Este tratamento só pode ser executado no dia. Antes disso, confira o comunicado e a rota.</div></div>`;
+  const passo = (n, titulo, feito, corpo)=>`<div class="step ${feito ? 'done' : ''}"><div class="num">${feito ? '✓' : n}</div><div><h3>${titulo} ${feito ? '<span class="badge good">Feito</span>' : '<span class="badge mute">Pendente</span>'}</h3><div class="body">${corpo}</div></div></div>`;
+  const thumbs = arr=>arr.length ? `<div class="thumbs">${arr.map(a=>`<div class="th">${urlCache[a.path] ? `<img src="${esc(urlCache[a.path])}" alt="">` : ''}${fim ? '' : `<button data-a="rm-foto" data-v="${esc(a.id)}" aria-label="Remover foto">×</button>`}</div>`).join('')}</div>` : '';
+  const addBtn = (tipo, txt)=>fim ? '' : `<div class="acts"><button class="btn primary big" data-a="foto" data-t="${esc(t.id)}" data-tipo="${tipo}">${ICO.cam} ${txt}</button></div>`;
+  const s1 = passo(1, 'Foto da carga', ok1, `<span class="mini">Fotografe a carga antes do tratamento.</span>${thumbs(cargas)}${addBtn('carga', ok1 ? 'Adicionar mais fotos' : 'Fotografar a carga')}`);
+  const e = t.exec || {};
+  const arq = trt ? `<div class="fileline"><span class="badge good">Recebido</span><b class="mono">${esc(trt.nome)}</b>${hst ? `<span class="mini">+ ${esc(hst.nome)} (controlador HT)</span>` : ''}${fim ? '' : `<button class="btn sm" data-a="pen" data-t="${esc(t.id)}">Trocar arquivo</button>`}</div>
+      <div class="meta" style="margin-top:0;gap:22px"><div><span>Ciclo</span><b class="mono">${e.ciclo ? String(e.ciclo).padStart(3,'0') : '–'}</b></div>${e.ini ? `<div><span>Início</span><b class="mono">${esc(e.ini)}</b></div>` : ''}${e.fim ? `<div><span>Fim</span><b class="mono">${esc(e.fim)}</b></div>` : ''}</div>`
+    : `<span class="mini">Ligue o pendrive no tablet e toque em buscar. Escolha o arquivo do tratamento do dia (SEC…TRT). Se o arquivo do controlador HT (.HST) estiver no pendrive, escolha os dois juntos.</span><div class="acts"><button class="btn primary big" data-a="pen" data-t="${esc(t.id)}">${ICO.usb} Buscar arquivo no pendrive</button></div>`;
+  const s2 = passo(2, 'Arquivo do tratamento (pendrive)', ok2, arq);
+  const s3 = passo(3, 'Fotos dos carimbos', ok3, `<span class="mini">Fotografe cada carimbo aplicado.</span>${thumbs(carimbos)}${addBtn('carimbos', ok3 ? 'Adicionar mais fotos' : 'Fotografar os carimbos')}`);
+  const destino = e.ciclo ? `<div class="path" style="margin-top:8px">Destino no OneDrive: ${esc(pastaTxt(t, e))}</div>` : '';
+  const rod = fim ? `<div class="hintbox good"><b>Tratamento concluído.</b> As fotos e o arquivo seguem para a pasta no OneDrive.<div class="path" style="margin-top:4px">${esc(pastaTxt(t, e))}</div></div>`
+    : `<div><button class="btn good big" style="width:100%" data-a="concluir" data-t="${esc(t.id)}" ${tudo ? '' : 'disabled'}>Concluir tratamento</button>${tudo ? '' : `<div class="mini" style="margin-top:6px">Falta: ${falta.join(', ')}.</div>`}${destino}</div>`;
+  return `<div class="det">${head}${s1}${s2}${s3}${rod}</div>`;
+}
+const MES_PASTA = ['1. Janeiro','2. Fevereiro','3. Março','4. Abril','5. Maio','6. Junho','7. Julho','8. Agosto','9. Setembro','10. Outubro','11. Novembro','12. Dezembro'];
+const pastaTxt = (t, e)=>{ const iso = (e && e.dia) || O.d.hoje; return `FOTOS TRATAMENTOS\\${iso.slice(0,4)}\\${MES_PASTA[+iso.slice(5,7)-1]}\\${O.d.veic}\\${String(e.ciclo).padStart(3,'0')} - ${iso.slice(8,10)}-${iso.slice(5,7)}`; };
+
+function opRota(){
+  const dia = O.rotaDia, DD = opDia(dia), lista = DD.itens || [];
+  const tabs = `<div class="subtabs" style="padding-top:8px"><button data-a="rota-dia" data-v="hoje" class="${dia==='hoje'?'on':''}">Rota de hoje</button><button data-a="rota-dia" data-v="amanha" class="${dia==='amanha'?'on':''}">Rota de amanhã</button></div>`;
+  if(!DD.publicado) return tabs + `<div class="scroll"><div class="vazio" style="min-height:160px">A programação deste dia ainda não foi publicada.</div></div>`;
+  if(!lista.length) return tabs + `<div class="scroll"><div class="vazio" style="min-height:160px">Sem tratamentos neste dia.</div></div>`;
+  const cidades = lista.map(t=>t.cidade).filter(Boolean);
+  const nav = c=>`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(c)}`;
+  const todos = cidades.length ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(cidades[cidades.length-1])}${cidades.length > 1 ? '&waypoints=' + encodeURIComponent(cidades.slice(0, -1).join('|')) : ''}` : '';
+  const legs = lista.map((t,i)=>`<div class="leg"><div class="p">${i+1}</div><div><b>${esc(t.cliente)}</b><div class="mini">${esc(t.cidade || '')} · previsto ${esc(t.hora || '–')}${t.quant ? ' · ' + esc(t.quant) : ''}</div></div>${t.cidade ? `<a class="btn sm" target="_blank" rel="noopener" href="${nav(t.cidade)}">Navegar</a>` : ''}</div>`).join('');
+  return tabs + `<div class="scroll"><div class="card"><div class="bar"><h3 style="font-size:24px">Paradas</h3><span class="sp"></span>${todos ? `<a class="btn" target="_blank" rel="noopener" href="${todos}">Rota completa no Google Maps</a>` : ''}</div>${legs}<div class="mini" style="margin-top:10px">A ordem das paradas é a da programação publicada pelo escritório.</div></div></div>`;
+}
+function opComunicados(){
+  const itens = [...opDia('hoje').itens.map(t=>({ t, d:'Hoje' })), ...opDia('amanha').itens.map(t=>({ t, d:'Amanhã' }))];
+  if(!itens.length) return `<div class="scroll"><div class="vazio" style="min-height:160px">Nenhum tratamento publicado.</div></div>`;
+  return `<div class="scroll"><div class="lista">${itens.map(({t,d})=>`<div class="crow"><span class="badge ${d==='Hoje'?'info':'mute'}">${d}</span><div class="grow"><b>${esc(t.cliente)}</b><div class="mini">${esc(t.hora || '–')} · ${esc(t.cidade || '')} · ${t.comunicado ? esc(t.comunicado.nome) : 'ainda não enviado'}</div></div>
+    ${t.comunicado ? `<button class="btn" data-a="pdf" data-v="${esc(t.comunicado.path)}">${ICO.pdf} Abrir</button>` : '<span class="badge bad">Aguardando o escritório</span>'}</div>`).join('')}</div></div>`;
+}
+function opDespesas(){
+  const v = O.d.veic;
+  return `<div class="scroll"><div class="card" style="display:grid;gap:14px;max-width:640px">
+    <h3 style="font-size:28px">Nota fiscal</h3>
+    <p style="margin:0">Tire a foto da nota, confira os dados que o sistema preencher e lance nos custos do ${esc(v)}.</p>
+    <a class="btn primary big" href="painel.html#/lancar?tipo=nfe&veic=${encodeURIComponent(v)}">${ICO.cam} Lançar nota fiscal</a>
+    <div class="mini">Abre a tela de lançamento do Controle Geral, com o seu login. A tela de despesas própria deste sistema será a próxima etapa.</div></div></div>`;
+}
+
+/* ---- arquivo do pendrive: lê só o cabeçalho (ciclo, início e fim); o arquivo segue inteiro e sem alteração ---- */
+function lerTRT(u8){
+  try{
+    if(u8.length < 24) return null;
+    const bcd = x=>(x>>4)*10+(x&15);
+    const ts = o=>{ const [mi,hh,dd,mo,yy] = [...u8.slice(o,o+5)].map(bcd); if(mo<1||mo>12||dd<1||dd>31||hh>23||mi>59) return null; return { iso:`${2000+yy}-${p2(mo)}-${p2(dd)}`, hm:`${p2(hh)}:${p2(mi)}` }; };
+    const ini = ts(4), fim = ts(9); if(!ini || !fim) return null;
+    const ciclo = (u8[0]<<8)|u8[1]; if(!(ciclo > 0)) return null;
+    return { ciclo, ini, fim };
+  }catch(e){ return null; }
+}
+const hmTxt = x=>x ? `${dBR(x.iso).slice(0,5)} ${x.hm}` : null;
+function perguntar(titulo, texto, botoes){
+  return new Promise(res=>{
+    modal(`<h3>${esc(titulo)}</h3><p>${texto}</p><div class="acts" style="margin-top:14px;justify-content:flex-end">${botoes.map((b,i)=>`<button class="btn ${b.p?'primary':''}" data-r="${i}">${esc(b.t)}</button>`).join('')}</div>`);
+    $$('#host [data-r]').forEach(b=>b.onclick = ()=>{ fechar(); res(+b.dataset.r); });
+  });
+}
+function pedirCiclo(){
+  return new Promise(res=>{
+    modal(`<h3>Número do ciclo</h3><p>Não consegui ler o número do ciclo neste arquivo. Digite o número que aparece no nome do arquivo (SEC<b>295</b>.TRT).</p><div class="field"><label>Número do ciclo</label><input id="ciclo-n" inputmode="numeric" autocomplete="off"></div>
+      <div class="acts" style="margin-top:14px;justify-content:flex-end"><button class="btn" data-r="0">Cancelar</button><button class="btn primary" data-r="1">Confirmar</button></div>`);
+    $$('#host [data-r]').forEach(b=>b.onclick = ()=>{ const n = parseInt($('#ciclo-n').value, 10); if(b.dataset.r === '1' && !(n > 0)) return; fechar(); res(b.dataset.r === '1' ? n : null); });
+  });
+}
+async function opArquivos(t, files){
+  const lista = [...files], trts = lista.filter(f=>/\.trt$/i.test(f.name)), hst = lista.find(f=>/\.hst$/i.test(f.name));
+  if(!trts.length){ toast('Escolha o arquivo do tratamento (final .TRT).', true); return; }
+  const leit = [];
+  for(const f of trts) leit.push({ f, info: lerTRT(new Uint8Array(await f.arrayBuffer())) });
+  leit.sort((a,b)=>(+!!(b.info && b.info.ini.iso === O.d.hoje)) - (+!!(a.info && a.info.ini.iso === O.d.hoje)) || String(b.info ? b.info.ini.iso + b.info.ini.hm : '').localeCompare(String(a.info ? a.info.ini.iso + a.info.ini.hm : '')));
+  const esc1 = leit[0]; let ciclo = esc1.info ? esc1.info.ciclo : null;
+  if(esc1.info && esc1.info.ini.iso !== O.d.hoje){
+    const r = await perguntar('Arquivo de outro dia', `O arquivo <b>${esc(esc1.f.name)}</b> é do dia <b>${dBR(esc1.info.ini.iso)}</b>, e hoje é <b>${dBR(O.d.hoje)}</b>. Confira se escolheu o arquivo certo no pendrive.`, [{ t:'Escolher outro' }, { t:'Usar mesmo assim', p:true }]);
+    if(r !== 1) return;
+  }
+  if(!ciclo){ const m = esc1.f.name.match(/(\d{2,4})/); ciclo = m ? parseInt(m[1], 10) : null; if(!esc1.info){ const n = await pedirCiclo(); if(!n) return; ciclo = n; } }
+  await comOcupado('Enviando o arquivo do tratamento…', async ()=>{
+    const base = `op/${P.id}/${t.id}/${Date.now()}_`;
+    await enviarStorage(base + safeName(esc1.f.name), esc1.f, 'application/octet-stream');
+    await sb.rpc('op_registrar', { p_agend:t.id, p_tipo:'trt', p_nome:esc1.f.name, p_storage:base + safeName(esc1.f.name), p_ciclo:ciclo, p_ini:esc1.info ? hmTxt(esc1.info.ini) : null, p_fim:esc1.info ? hmTxt(esc1.info.fim) : null }).then(r=>{ if(r.error) throw r.error; });
+    if(hst){ await enviarStorage(base + safeName(hst.name), hst, 'application/octet-stream'); await sb.rpc('op_registrar', { p_agend:t.id, p_tipo:'hst', p_nome:hst.name, p_storage:base + safeName(hst.name) }).then(r=>{ if(r.error) throw r.error; }); }
+    toast('Arquivo recebido.'); await opCarregar();
+  });
+}
+async function opFotos(t, tipo, files){
+  const lista = [...files].filter(f=>f.type.startsWith('image/')); if(!lista.length) return;
+  await comOcupado('Enviando fotos…', async ()=>{
+    for(let i = 0; i < lista.length; i++){
+      $('#busy-t').textContent = `Enviando foto ${i+1} de ${lista.length}…`;
+      const blob = await compress(lista[i]); const path = `op/${P.id}/${t.id}/${Date.now()}_${i+1}.jpg`;
+      await enviarStorage(path, blob, 'image/jpeg');
+      const r = await sb.rpc('op_registrar', { p_agend:t.id, p_tipo:tipo, p_nome:null, p_storage:path }); if(r.error) throw r.error;
+    }
+    toast(`${lista.length} foto${lista.length > 1 ? 's' : ''} enviada${lista.length > 1 ? 's' : ''}.`); await opCarregar();
+  });
+}
+function escolher(accept, multiple, cb){ const i = document.createElement('input'); i.type = 'file'; if(accept) i.accept = accept; i.multiple = !!multiple; i.onchange = ()=>{ if(i.files.length) cb(i.files); }; i.click(); }
+const achar = id=>{ for(const d of (O.d.dias || [])) for(const it of (d.itens || [])) if(it.id === id) return it; return null; };
+
+/* ============================================================ ADMINISTRADOR ============================================================ */
+const A = { tela:'ops', ops:null, veics:[], vinc:[], dProg:'', dCom:'', dAco:'', cache:{} };
+const COR = { ATU:'#1f77b4', JCV:'#2ca02c', RHV:'#c00000', RIX:'#9467bd', TQV:'#d98a00' };
+async function appAdmin(){
+  A.dProg = A.dCom = somaDias(isoHoje(), 1); A.dAco = isoHoje();
+  admDesenha('<div class="vazio" style="min-height:200px">Carregando…</div>'); await admIr(A.tela);
+}
+function admDesenha(corpo){
+  const it = [['ops','Operadores e veículos'],['prog','Programação'],['com','Comunicados'],['aco','Acompanhamento']];
+  $('#app').innerHTML = `<div class="adm"><div class="side"><div class="brand">Operadores</div>${it.map(([k,l])=>`<button class="${A.tela===k?'on':''}" data-a="adm" data-v="${k}"><span>${l}</span></button>`).join('')}
+    <a href="painel.html#/agendamento"><span>Agendamento HT ↗</span></a><a href="painel.html"><span>Controle Geral ↗</span></a><div class="sp"></div>
+    <div class="mini" style="padding:8px 10px">Entrou como<br><b style="color:var(--text)">${esc(P.nome)} · administrador</b></div><button data-a="sair"><span>Sair</span></button></div><div class="main">${corpo}</div></div>`;
+}
+async function admIr(t){
+  A.tela = t; admDesenha('<div class="vazio" style="min-height:200px">Carregando…</div>');
+  try{ admDesenha(await ({ ops:admOps, prog:admProg, com:admCom, aco:admAco }[t])()); }
+  catch(e){ console.error(e); admDesenha(`<div class="hintbox bad">Não foi possível carregar: ${esc(msgErro(e))}</div>`); }
+}
+async function admVeiculos(){
+  const { data } = await sb.from('ht_veiculos').select('veic,ativo').order('veic'); A.veics = (data || []).filter(v=>v.ativo !== false).map(v=>v.veic);
+}
+async function admOps(){
+  await admVeiculos();
+  const [u, v] = await Promise.all([sb.rpc('painel_listar_usuarios'), sb.from('op_veiculo').select('*').order('desde', { ascending:false })]);
+  if(u.error) throw u.error; if(v.error) throw v.error;
+  A.ops = (u.data || []).filter(x=>x.tipo === 'operador'); A.vinc = v.data || [];
+  const atual = id=>A.vinc.find(x=>x.user_id === id && !x.ate);
+  const ant = id=>A.vinc.filter(x=>x.user_id === id && x.ate).map(x=>`${esc(x.veic)} (${dBR(x.desde).slice(0,5)} a ${dBR(x.ate).slice(0,5)})`).join(', ') || '–';
+  const porVeic = A.veics.map(vc=>{ const x = A.vinc.find(y=>y.veic === vc && !y.ate), o = x && A.ops.find(z=>z.id === x.user_id);
+    return `<div class="card" style="padding:12px"><span class="vchip" style="font-size:18px;background:${COR[vc] || 'var(--accent)'}">${esc(vc)}</span><div style="margin-top:8px"><b>${o ? esc(o.nome) : '—'}</b></div><div class="mini">${x && o ? 'desde ' + dBR(x.desde) : 'sem operador'}</div></div>`; }).join('');
+  const linhas = A.ops.map(o=>{ const c = atual(o.id);
+    return `<tr><td><b>${esc(o.nome)}</b>${o.ativo ? '' : ' <span class="badge mute">desativado</span>'}</td><td class="mono">${esc(o.login || '')}</td><td>${c ? `<span class="vchip" style="font-size:16px;padding:2px 10px;background:${COR[c.veic] || 'var(--accent)'}">${esc(c.veic)}</span>` : '<span class="badge warn">Sem veículo</span>'}</td><td>${c ? dBR(c.desde) : '–'}</td><td class="mini">${ant(o.id)}</td>
+      <td class="mini">${o.ultimo_acesso ? new Date(o.ultimo_acesso).toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' }) : 'nunca entrou'}</td>
+      <td><div class="row-actions"><button class="btn sm" data-a="troca-veic" data-v="${o.id}">Trocar veículo</button><button class="btn sm" data-a="senha" data-v="${o.id}">Nova senha</button><button class="btn sm" data-a="ativar" data-v="${o.id}">${o.ativo ? 'Desativar' : 'Ativar'}</button></div></td></tr>`; }).join('');
+  return `<div class="bar"><h2>Operadores e veículos</h2><span class="sp"></span><button class="btn primary" data-a="novo-op">+ Novo operador</button></div>
+  <div class="hintbox">Cada operador entra com o seu login e vê <b>apenas a programação do veículo que está com ele</b>. Só o administrador troca o veículo; o histórico fica guardado.</div>
+  <div class="kpis">${porVeic}</div>
+  <div class="tw">${A.ops.length ? `<table><thead><tr><th>Operador</th><th>Login</th><th>Veículo atual</th><th>Desde</th><th>Veículos anteriores</th><th>Último acesso</th><th></th></tr></thead><tbody>${linhas}</tbody></table>` : '<div class="vazio" style="border:0">Nenhum operador cadastrado. Toque em “Novo operador”.</div>'}</div>`;
+}
+async function agendaDia(dia){
+  const { data, error } = await sb.from('ht_agendamentos').select('id,data,veic,ordem,hora_marcada,hora_prevista,cliente,cidade,material,quant,obs,status').eq('data', dia).order('veic').order('ordem');
+  if(error) throw error; return data || [];
+}
+const horaDe = a=>a.hora_marcada || a.hora_prevista || '–';
+function diaPicker(id, val){ return `<div class="bar"><div class="field" style="width:200px"><label>Dia</label><input type="date" id="${id}" value="${val}"></div>
+  <button class="btn sm" data-a="dia-ir" data-id="${id}" data-v="${isoHoje()}">Hoje</button><button class="btn sm" data-a="dia-ir" data-id="${id}" data-v="${somaDias(isoHoje(), 1)}">Amanhã</button></div>`; }
+async function admProg(){
+  await admVeiculos();
+  const dia = A.dProg;
+  const [ag, st, v] = await Promise.all([agendaDia(dia), sb.rpc('op_status_publicacao', { p_dia:dia }), sb.from('op_veiculo').select('veic,user_id').is('ate', null)]);
+  if(st.error) throw st.error; const s = st.data || {};
+  const { data: us } = await sb.rpc('painel_listar_usuarios'); const nome = id=>((us || []).find(x=>x.id === id) || {}).nome;
+  const quem = vc=>{ const x = (v.data || []).find(y=>y.veic === vc); return x ? nome(x.user_id) : null; };
+  const col = vc=>{ const l = ag.filter(t=>t.veic === vc);
+    return `<div class="col"><div class="vh"><b style="color:${COR[vc] || 'inherit'}">${esc(vc)}</b><span class="mini">${esc(quem(vc) || 'sem operador')}</span></div>${l.map(t=>`<div class="pc"><b class="mono">${esc(horaDe(t))}</b><b>${esc(t.cliente)}</b><span class="mini">${esc(t.cidade || '')}${t.quant ? ' · ' + esc(t.quant) : ''}</span></div>`).join('') || '<div class="mini" style="padding:6px">Sem tratamentos</div>'}</div>`; };
+  const estado = !s.publicado ? '<span class="badge warn">Não publicado</span><span>Os operadores ainda não veem este dia.</span>'
+    : s.alterado ? `<span class="badge warn">Alterado depois de publicar</span><span>A agenda mudou desde a publicação de ${new Date(s.publicado_em).toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' })}. Publique de novo para os operadores verem.</span>`
+    : `<span class="badge good">Publicado</span><span>Publicado em ${new Date(s.publicado_em).toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' })} por ${esc(s.por || '–')}.</span>`;
+  return `<div class="bar"><h2>Programação</h2></div>${diaPicker('d-prog', dia)}
+  <div class="hintbox">A programação é a do <a href="painel.html#/agendamento">Agendamento HT</a>. Aqui você confere e publica para os operadores.</div>
+  <div class="board">${A.veics.map(col).join('')}</div>
+  <div class="card bar">${estado}<span class="sp"></span><button class="btn primary" data-a="publicar" ${ag.length ? '' : 'disabled'}>${s.publicado ? 'Publicar de novo' : 'Publicar para os operadores'}</button></div>`;
+}
+async function admCom(){
+  const dia = A.dCom;
+  const [ag, c] = await Promise.all([agendaDia(dia), sb.from('op_comunicados').select('*').eq('dia', dia)]);
+  if(c.error) throw c.error; const mapa = {}; (c.data || []).forEach(x=>mapa[x.agendamento_id] = x);
+  const falta = ag.filter(t=>!mapa[t.id]).length; A.cache.com = { ag, mapa };
+  return `<div class="bar"><h2>Comunicados em PDF</h2></div>${diaPicker('d-com', dia)}
+  ${!ag.length ? '<div class="vazio" style="min-height:140px">Não há tratamentos agendados neste dia.</div>' :
+    (falta ? `<div class="hintbox bad"><b>${falta} tratamento(s) sem comunicado.</b> O operador não consegue abrir o documento até você anexar. O combinado é anexar até o fim da tarde do dia anterior.</div>` : '<div class="hintbox good">Todos os tratamentos deste dia têm comunicado.</div>') +
+    `<div class="tw"><table><thead><tr><th>Hora</th><th>Veículo</th><th>Cliente</th><th>Comunicado</th><th></th></tr></thead><tbody>${ag.map(t=>{ const x = mapa[t.id];
+      return `<tr><td class="mono">${esc(horaDe(t))}</td><td><b style="color:${COR[t.veic] || 'inherit'}">${esc(t.veic)}</b></td><td>${esc(t.cliente)}</td><td>${x ? `<span class="badge good">${esc(x.nome)}</span>` : '<span class="badge bad">Faltando</span>'}</td>
+      <td><div class="row-actions">${x ? `<button class="btn sm" data-a="pdf" data-v="${esc(x.storage_path)}">Ver</button>` : ''}<button class="btn sm" data-a="anexar" data-v="${esc(t.id)}">${x ? 'Trocar PDF' : 'Anexar PDF'}</button></div></td></tr>`; }).join('')}</tbody></table></div>`}`;
+}
+async function admAco(){
+  const dia = A.dAco;
+  const [pub, ex, v, us] = await Promise.all([sb.from('op_publicacao').select('itens,publicado_em').eq('dia', dia).maybeSingle(), sb.from('op_execucao').select('*').eq('dia', dia), sb.from('op_veiculo').select('veic,user_id').is('ate', null), sb.rpc('painel_listar_usuarios')]);
+  if(pub.error) throw pub.error; if(ex.error) throw ex.error;
+  const itens = (pub.data && pub.data.itens) || []; const ids = itens.map(i=>i.id);
+  let arqs = []; if(ids.length){ const r = await sb.from('arquivos_painel').select('id,tipo,ref_id,nome,sincronizado_em').in('ref_id', ids).like('tipo', 'op\\_%'); if(r.error) throw r.error; arqs = r.data || []; }
+  const nome = vc=>{ const x = (v.data || []).find(y=>y.veic === vc); return x ? ((us.data || []).find(z=>z.id === x.user_id) || {}).nome : null; };
+  const lin = itens.slice().sort((a,b)=>String(a.veic).localeCompare(b.veic) || String(a.hora).localeCompare(String(b.hora))).map(t=>{
+    const e = (ex.data || []).find(x=>x.agendamento_id === t.id) || {}, a = arqs.filter(x=>x.ref_id === t.id), n = tp=>a.filter(x=>x.tipo === tp).length;
+    const sit = e.concluido_em ? '<span class="badge good">Concluído</span>' : a.length ? '<span class="badge info">Em andamento</span>' : '<span class="badge mute">A fazer</span>';
+    const drv = !a.length ? '<span class="badge mute">–</span>' : a.every(x=>x.sincronizado_em) ? '<span class="badge good">Salvo no OneDrive</span>' : '<span class="badge warn">Aguardando o computador</span>';
+    return `<tr><td><b style="color:${COR[t.veic] || 'inherit'}">${esc(t.veic)}</b></td><td>${esc(nome(t.veic) || '–')}</td><td class="mono">${esc(t.hora || '–')}</td><td>${esc(t.cliente)}</td><td>${n('op_carga') ? n('op_carga') + ' foto(s)' : '–'}</td><td>${e.ciclo ? `<span class="mono">${esc(e.trt_nome || '')}</span> <span class="mini">ciclo ${e.ciclo}</span>` : '–'}</td><td>${n('op_carimbo') ? n('op_carimbo') + ' foto(s)' : '–'}</td><td>${sit}</td><td>${drv}</td></tr>`; }).join('');
+  return `<div class="bar"><h2>Acompanhamento</h2><span class="sp"></span><button class="btn sm" data-a="adm" data-v="aco">Atualizar</button></div>${diaPicker('d-aco', dia)}
+  ${pub.data ? `<div class="tw"><table><thead><tr><th>Veículo</th><th>Operador</th><th>Hora</th><th>Cliente</th><th>Carga</th><th>Pendrive</th><th>Carimbos</th><th>Situação</th><th>OneDrive</th></tr></thead><tbody>${lin}</tbody></table></div>` : '<div class="vazio" style="min-height:140px">A programação deste dia não foi publicada.</div>'}`;
+}
+
+/* ============================================================ ações ============================================================ */
+document.addEventListener('click', async e=>{
+  const b = e.target.closest('[data-a]'); if(!b) return;
+  const a = b.dataset.a, v = b.dataset.v;
+  if(a === 'fechar-bg'){ if(e.target === b) fechar(); return; }
+  if(a === 'fechar'){ fechar(); return; }
+  if(a === 'sair'){ if(confirm('Sair do sistema?')) sair(); return; }
+  if(a === 'pdf'){ abrirArquivo(v); return; }
+  // ---- operador ----
+  if(a === 'atualizar'){ await opCarregar(); toast('Atualizado.'); return; }
+  if(a === 'aba'){ O.aba = v; opDesenha(); return; }
+  if(a === 'sub'){ O.sub = v; opDesenha(); return; }
+  if(a === 'sel'){ O.sel[O.sub] = v; opDesenha(); return; }
+  if(a === 'rota-de'){ O.sub = 'rota'; O.rotaDia = v; opDesenha(); return; }
+  if(a === 'rota-dia'){ O.rotaDia = v; opDesenha(); return; }
+  if(a === 'foto'){ const t = achar(b.dataset.t); if(t) escolher('image/*', true, fs=>opFotos(t, b.dataset.tipo === 'carga' ? 'carga' : 'carimbo', fs)); return; }
+  if(a === 'pen'){ const t = achar(b.dataset.t); if(t) escolher('', true, fs=>opArquivos(t, fs)); return; }
+  if(a === 'rm-foto'){ if(!confirm('Remover esta foto?')) return; await comOcupado('Removendo…', async ()=>{ const r = await sb.rpc('op_remover_foto', { p_id:v }); if(r.error) throw r.error; await opCarregar(); }); return; }
+  if(a === 'concluir'){ const t = achar(b.dataset.t); if(!t) return;
+    await comOcupado('Concluindo…', async ()=>{ const r = await sb.rpc('op_concluir', { p_agend:t.id }); if(r.error) throw r.error; toast('Tratamento concluído. Fotos e arquivo seguem para o OneDrive.'); await opCarregar(); }); return; }
+  // ---- administrador ----
+  if(a === 'adm'){ admIr(v); return; }
+  if(a === 'dia-ir'){ const k = { 'd-prog':'dProg', 'd-com':'dCom', 'd-aco':'dAco' }[b.dataset.id]; A[k] = v; admIr(A.tela); return; }
+  if(a === 'publicar'){
+    await comOcupado('Publicando…', async ()=>{ const r = await sb.rpc('op_publicar', { p_dia:A.dProg }); if(r.error) throw r.error; toast(`Programação de ${dBR(A.dProg)} publicada (${r.data.itens} tratamento(s)).`); await admIr('prog'); }); return; }
+  if(a === 'anexar'){
+    escolher('application/pdf,.pdf', false, async fs=>{ const f = fs[0], c = A.cache.com || {}, t = (c.ag || []).find(x=>x.id === v); if(!t) return;
+      if(!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf'){ toast('Escolha um arquivo PDF.', true); return; }
+      await comOcupado('Enviando o comunicado…', async ()=>{
+        const path = `comunicados/${A.dCom}/${t.id}_${Date.now()}_${safeName(f.name)}`;
+        await enviarStorage(path, f, 'application/pdf');
+        const r = await sb.from('op_comunicados').upsert({ agendamento_id:t.id, dia:A.dCom, nome:f.name, storage_path:path, enviado_em:new Date().toISOString(), por:P.nome }); if(r.error) throw r.error;
+        toast('Comunicado anexado.'); await admIr('com'); }); }); return; }
+  if(a === 'novo-op'){
+    modal(`<h3>Novo operador</h3><div class="fgrid"><div class="field"><label>Nome</label><input id="no-n" autocomplete="off"></div><div class="field"><label>Login</label><input id="no-l" autocomplete="off" autocapitalize="none"></div>
+      <div class="field"><label>Senha provisória (6 ou mais)</label><input id="no-s" autocomplete="off"></div><div class="field"><label>Veículo (opcional)</label><select id="no-v"><option value="">Definir depois</option>${A.veics.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div></div>
+      <div class="acts" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-a="fechar">Cancelar</button><button class="btn primary" data-a="novo-ok">Criar operador</button></div>`); return; }
+  if(a === 'novo-ok'){
+    const n = $('#no-n').value.trim(), l = $('#no-l').value.trim().toLowerCase(), s = $('#no-s').value, vc = $('#no-v').value;
+    if(!n || !l){ toast('Informe o nome e o login.', true); return; } if(s.length < 6){ toast('A senha precisa ter 6 ou mais caracteres.', true); return; }
+    fechar(); await comOcupado('Criando o operador…', async ()=>{
+      const r = await sb.rpc('painel_criar_usuario', { p_nome:n, p_login:l, p_senha:s, p_tipo:'operador', p_abas:ABAS_OPERADOR }); if(r.error) throw r.error;
+      if(vc){ const q = await sb.rpc('op_vincular', { p_user:r.data, p_veic:vc, p_desde:isoHoje() }); if(q.error) throw q.error; }
+      toast('Operador criado.'); await admIr('ops'); }); return; }
+  if(a === 'troca-veic'){
+    const o = A.ops.find(x=>x.id === v), atual = A.vinc.find(x=>x.user_id === v && !x.ate);
+    modal(`<h3>Veículo de ${esc(o.nome)}</h3><div class="fgrid"><div class="field"><label>Veículo</label><select id="nv"><option value="">Nenhum</option>${A.veics.map(x=>`<option ${atual && atual.veic === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>A partir de</label><input type="date" id="nd" value="${isoHoje()}"></div></div>
+      <div class="hintbox warn" id="nv-av" style="margin-top:12px" hidden></div>
+      <div class="acts" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-a="fechar">Cancelar</button><button class="btn primary" data-a="troca-ok" data-v="${v}">Salvar</button></div>`);
+    const av = ()=>{ const n = $('#nv').value, x = A.vinc.find(y=>y.veic === n && !y.ate && y.user_id !== v), box = $('#nv-av'), outro = x && A.ops.find(z=>z.id === x.user_id); box.hidden = !outro; if(outro) box.textContent = `${n} está com ${outro.nome}. Ao salvar, ${outro.nome} fica sem veículo até você definir outro.`; };
+    $('#nv').onchange = av; av(); return; }
+  if(a === 'troca-ok'){
+    const vc = $('#nv').value, d = $('#nd').value || isoHoje(); fechar();
+    await comOcupado('Salvando…', async ()=>{ const r = await sb.rpc('op_vincular', { p_user:v, p_veic:vc || null, p_desde:d }); if(r.error) throw r.error; toast('Veículo atualizado.'); await admIr('ops'); }); return; }
+  if(a === 'senha'){
+    const o = A.ops.find(x=>x.id === v);
+    modal(`<h3>Nova senha de ${esc(o.nome)}</h3><div class="field"><label>Nova senha (6 ou mais)</label><input id="ns" autocomplete="off"></div><div class="acts" style="margin-top:16px;justify-content:flex-end"><button class="btn" data-a="fechar">Cancelar</button><button class="btn primary" data-a="senha-ok" data-v="${v}">Salvar</button></div>`); return; }
+  if(a === 'senha-ok'){
+    const s = $('#ns').value; if(s.length < 6){ toast('A senha precisa ter 6 ou mais caracteres.', true); return; } fechar();
+    await comOcupado('Salvando…', async ()=>{ const r = await sb.rpc('painel_definir_senha', { p_id:v, p_senha:s }); if(r.error) throw r.error; toast('Senha alterada.'); }); return; }
+  if(a === 'ativar'){
+    const o = A.ops.find(x=>x.id === v); if(!confirm(`${o.ativo ? 'Desativar' : 'Ativar'} o acesso de ${o.nome}?`)) return;
+    await comOcupado('Salvando…', async ()=>{ const r = await sb.rpc('painel_atualizar_usuario', { p_id:v, p_nome:o.nome, p_tipo:'operador', p_abas:o.abas, p_ativo:!o.ativo }); if(r.error) throw r.error; await admIr('ops'); }); return; }
+});
+document.addEventListener('change', e=>{
+  const i = e.target.closest('input[type=date]'); if(!i || !i.value) return;
+  const k = { 'd-prog':'dProg', 'd-com':'dCom', 'd-aco':'dAco' }[i.id]; if(k){ A[k] = i.value; admIr(A.tela); }
+});
+// o operador vê a programação nova sem precisar tocar em "Atualizar"
+setInterval(()=>{ if(P && P.tipo === 'operador' && !document.hidden && !$('#host').innerHTML && $('#busy').hidden && Date.now() - O.ultimo > 120000) opCarregar(); }, 30000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && P && P.tipo === 'operador' && Date.now() - O.ultimo > 30000) opCarregar(); });
+
+(async function(){
+  const { data } = await sb.auth.getSession();
+  if(data && data.session) iniciar(); else telaLogin();
+})();
+</script>
+</body>
+</html>

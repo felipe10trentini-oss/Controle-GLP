@@ -1,0 +1,12 @@
+{
+  "name": "Controle Geral · Operadores",
+  "short_name": "Operadores",
+  "start_url": "operadores.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f2f2f0",
+  "theme_color": "#c00000",
+  "lang": "pt-BR",
+  "icons": [ { "src": "logo-mann.png", "sizes": "any", "type": "image/png", "purpose": "any" } ]
+}
