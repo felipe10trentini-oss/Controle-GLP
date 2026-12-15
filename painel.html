@@ -442,6 +442,21 @@ table.ag-sem td:first-child{min-width:90px;}
 .ag-rpar{display:flex;gap:8px;align-items:flex-start;}
 .ag-rnum{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:700 12px var(--font-mono);}
 .ag-rleg{padding-left:30px;}
+.ho-cols{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start;}
+@media(max-width:860px){.ho-cols{grid-template-columns:1fr;}}
+.ho-resumo{position:sticky;top:12px;border-top:6px solid var(--accent,#c00000);}
+.ho-desp{border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;}
+.ho-rota{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 10px;}
+.ho-rota div{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;}
+.ho-rota span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);}
+.ho-rota b{font-size:15px;}
+.fgrid3{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin-top:10px;}
+.ho-bloco{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent,#c00000);margin:12px 0 2px;}
+.ho-linha{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px;}
+.ho-linha small{display:block;color:var(--text-muted);font-size:12px;}
+.ho-linha.sub{font-weight:600;}
+.ho-linha.total{border:0;padding-top:12px;font-size:19px;font-weight:700;}
+.ho-linha.total b{color:var(--accent,#c00000);}
 .ag-cards{grid-template-columns:repeat(5,1fr);}
 @media (max-width:1000px){ .ag-cards{grid-template-columns:repeat(2,1fr);} }
 .ag-pe details summary{cursor:pointer;}
@@ -2049,12 +2064,12 @@ function agDesenha(){
   $('#app').innerHTML = `
   <div class="pagehead"><div><h2>Agendamento HT</h2><p>Programação diária por veículo, com os clientes vizinhos na mesma rota.</p></div>
     <div class="acts">${AG.tab === 'dia' ? `<button class="btn" id="ag-copiar">Copiar programação</button><button class="btn" id="ag-organizar">Organizar rotas</button>` : ''}<button class="btn" id="ag-planilha">Enviar planilha</button><button class="btn primary" id="ag-novo">+ Novo agendamento</button></div></div>
-  <div class="tabs">${[['dia','Agenda do dia'],['semana','Semana'],['rota','Rota da semana'],['clientes','Clientes'],['veiculos','Veículos e bases'],['pedagios','Pedágios']].map(t=>`<button data-ag-tab="${t[0]}" class="${AG.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+  <div class="tabs">${[['dia','Agenda do dia'],['semana','Semana'],['rota','Rota da semana'],['orcamento','Orçamento'],['clientes','Clientes'],['veiculos','Veículos e bases'],['pedagios','Pedágios']].map(t=>`<button data-ag-tab="${t[0]}" class="${AG.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <div id="ag-corpo"></div>`;
   $$('[data-ag-tab]').forEach(b=>b.onclick = ()=>{ AG.tab = b.dataset.agTab; agDesenha(); });
   $('#ag-novo').onclick = ()=>agEditar(null, { data:AG.data });
   $('#ag-planilha').onclick = agEnviarPlanilha;
-  if(AG.tab === 'dia') agDia(); else if(AG.tab === 'semana') agSemana(); else if(AG.tab === 'rota') agRotaSemana(); else if(AG.tab === 'clientes') agClientes(); else if(AG.tab === 'pedagios') agPedagiosTela(); else agVeiculos();
+  if(AG.tab === 'dia') agDia(); else if(AG.tab === 'semana') agSemana(); else if(AG.tab === 'rota') agRotaSemana(); else if(AG.tab === 'orcamento') agOrcamento(); else if(AG.tab === 'clientes') agClientes(); else if(AG.tab === 'pedagios') agPedagiosTela(); else agVeiculos();
   window.scrollTo(0, rolagem);
 }
 function agNavData(passo){
@@ -2340,6 +2355,236 @@ async function agMapaSemana(usados, v){
   });
   if(todos.length) mapa.fitBounds(todos, { padding:[30,30], maxZoom:11 }); else mapa.setView([-25.2, -50.5], 7);
   agDesenhaTracados(mapa, trechos);
+}
+/* ---- orçamento do tratamento HT (aba do Agendamento) ----
+   Tratamento HT de um lado; deslocamento, pedágios, alimentação e hospedagem em "despesas adicionais".
+   A proposta sai num arquivo HTML completo (logos e foto dentro), gravado na pasta escolhida ou impresso em PDF. Nada vai para o banco. */
+const HTO_SEDES = { c:{ nome:'Sede Curitiba', end:'Rua Ronald José Carboni, 330 – Curitiba/PR', cid:'Curitiba' }, l:{ nome:'Sede Londrina', end:'Rua Canadá, 37 – Londrina/PR', cid:'Londrina' } };
+const HTO_MAT = ['Paletes de madeira','Caixas e engradados','Calços e estiva','Embalagens e suportes de madeira'];
+const HTO_PADRAO = { n:'56 °C por 30 min (NIMF 15)', a:'72 °C por 75 min (padrão americano)' };
+function htoNovo(){
+  const m = LS.get('ho-memoria', {}) || {};
+  return { cli:'', cnpj:'', cidade:'', end:'', ac:'', tel:'', sede:'c', padrao:'n', mat:HTO_MAT[0], qtd:'', vtrat:'', qtrat:1, v220:true, v380:true, vkm:m.vkm || '', pedon:true, pedsoma:false,
+    alion:false, ali:m.ali || '', alip:2, alid:1, hoson:false, hos:m.hos || '', hosp:2, hosn:1, val:15, desc:'', desct:'p', descb:'a', pag:'À vista, na emissão da nota fiscal', numero:'' };
+}
+function htoPontoSede(k){
+  const s = HTO_SEDES[k], b = (DB.ht_bases||[]).find(x=>normHt(x.nome).includes(normHt(s.cid)));
+  return (b && agPontoBase(b)) || pontoCidade(s.cid);
+}
+// distância, tempo e pedágios (ida e volta) da sede escolhida até o cliente, pela mesma tabela da rota
+function htoRota(o, sede){
+  const cli = agCliente({ cliente:o.cli }), a = htoPontoSede(sede), b = agPonto({ cliente_id:cli ? cli.id : null, cliente:o.cli, cidade:o.cidade });
+  if(!a || !b) return { km:null, min:null, ped:null, a, b };
+  const ida = agViagem(a, b), volta = agViagem(b, a), p1 = agPracas(a, b), p2 = agPracas(b, a);
+  return { km:ida.km + volta.km, min:ida.min + volta.min, ped:(p1 === null || p2 === null) ? null : [...p1, ...p2].reduce((s, p)=>s + (+p.valor), 0), a, b };
+}
+function htoCalc(o){
+  const n = v => { const x = parseFloat(String(v).replace(',', '.')); return isNaN(x) ? null : x; }, int = (v, d) => Math.max(1, parseInt(v, 10) || d);
+  const r = htoRota(o, o.sede), outra = o.sede === 'c' ? 'l' : 'c', rOutra = htoRota(o, outra);
+  const vkm = n(o.vkm), vtrat = n(o.vtrat), q = int(o.qtrat, 1), trat = vtrat == null ? null : vtrat * q;
+  const desl = vkm == null || r.km == null ? null : r.km * vkm;
+  const pedCalc = r.ped, ped = o.pedon && pedCalc ? pedCalc : 0, soma = !!(ped && o.pedsoma);
+  const aliV = n(o.ali), aliP = int(o.alip, 1), aliD = int(o.alid, 1), ali = o.alion && aliV != null ? aliV * aliP * aliD : 0;
+  const hosV = n(o.hos), hosP = int(o.hosp, 1), hosN = int(o.hosn, 1), hos = o.hoson && hosV != null ? hosV * hosP * hosN : 0;
+  const despesas = (desl || 0) + ped + ali + hos, bruto = (trat || 0) + despesas;
+  const descIn = Math.max(0, n(o.desc) || 0), pct = o.desct === 'p', soTrat = o.descb === 't', baseDesc = soTrat ? (trat || 0) : bruto;
+  const desc = Math.min(baseDesc, pct ? baseDesc * Math.min(100, descIn) / 100 : descIn), total = bruto - desc;
+  const descRot = (pct ? `Desconto de ${descIn.toLocaleString('pt-BR')}%` : 'Desconto') + (soTrat ? ' no tratamento HT' : ' no total');
+  const dias = parseInt(o.val, 10) || 15, validade = addDias(TODAY, dias);
+  const volt = [o.v220 ? '220 V' : null, o.v380 ? '380 V' : null].filter(Boolean).join(' e/ou ');
+  return { S:HTO_SEDES[o.sede], r, rOutra, outra, vkm, vtrat, q, trat, desl, pedCalc, ped, soma, aliV, aliP, aliD, ali, hosV, hosP, hosN, hos, despesas, bruto, desc, descRot, soTrat, total, validade, volt };
+}
+const htoTempo = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+
+function agOrcamento(){
+  if(!AG.orc) AG.orc = htoNovo();
+  if(AG.orcVer) htoProposta(); else htoForm();
+}
+function htoForm(){
+  const o = AG.orc, clis = (DB.ht_cli||[]).filter(c=>c.ativo).sort((a, b)=>a.nome.localeCompare(b.nome));
+  const inp = (k, extra = '') => `<input data-ho="${k}" value="${esc(o[k])}" ${extra}>`, chk = (k, txt) => `<label class="checkrow"><input type="checkbox" data-ho="${k}" ${o[k] ? 'checked' : ''}> ${txt}</label>`;
+  const sel = (k, opts) => `<select data-ho="${k}">${opts.map(([v, t])=>`<option value="${esc(v)}" ${String(o[k]) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  $('#ag-corpo').innerHTML = `
+  <div class="ho-cols"><div>
+    <div class="card"><h4>1 · Cliente</h4><div class="fgrid">
+      <div class="field full"><label>Cliente (escolha da lista ou digite um novo)</label><input data-ho="cli" list="ho-clis" value="${esc(o.cli)}" autocomplete="off"><datalist id="ho-clis">${clis.map(c=>`<option value="${esc(c.nome)}">${esc(c.cidade || '')}</option>`).join('')}</datalist></div>
+      <div class="field"><label>CNPJ</label>${inp('cnpj')}</div><div class="field"><label>Cidade do tratamento</label><input data-ho="cidade" list="ho-cids" value="${esc(o.cidade)}"><datalist id="ho-cids">${(DB.ht_cid||[]).map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist></div>
+      <div class="field full"><label>Endereço do tratamento</label>${inp('end')}</div>
+      <div class="field"><label>A/C (contato)</label>${inp('ac')}</div><div class="field"><label>Telefone</label>${inp('tel')}</div></div>
+      <p class="hint" style="margin:8px 0 0">Nome, CNPJ, cidade e endereço vêm do cadastro de clientes do Agendamento; confira antes de gerar.</p></div>
+
+    <div class="card"><h4>2 · Tratamento HT</h4><div class="fgrid">
+      <div class="field"><label>Padrão do tratamento</label>${sel('padrao', [['n', 'NIMF 15 · 56 °C por 30 min'], ['a', 'Padrão americano · 72 °C por 75 min']])}</div>
+      <div class="field"><label>Material</label>${sel('mat', HTO_MAT.map(x=>[x, x]))}</div>
+      <div class="field"><label>Valor do tratamento (R$ por tratamento)</label>${inp('vtrat', 'type="number" step="0.01" min="0" placeholder="Ex.: 1800,00"')}</div>
+      <div class="field"><label>Quantidade de tratamentos (ciclos)</label>${inp('qtrat', 'type="number" min="1"')}</div>
+      <div class="field full"><label>Quantidade estimada de peças</label>${inp('qtd', 'placeholder="Ex.: 400 paletes"')}</div>
+      <div class="field full"><label>Energia elétrica disponível no local do cliente</label><div style="display:flex;gap:22px;flex-wrap:wrap">${chk('v220', '220 V')}${chk('v380', '380 V')}</div><span class="mini muted">Entra na lista “O que precisamos de você” da proposta.</span></div></div></div>
+
+    <div class="card"><h4>3 · Despesas adicionais</h4><p class="hint" style="margin:-4px 0 12px">Ficam separadas do tratamento HT, num bloco próprio da proposta. Marque só o que será cobrado.</p>
+      <div class="ho-desp"><b>Deslocamento</b> <span class="mini muted">(sempre cobrado)</span>
+        <div class="field" style="margin:8px 0"><label>Sai de (sede)</label>${sel('sede', [['c', `${HTO_SEDES.c.nome} · ${HTO_SEDES.c.end}`], ['l', `${HTO_SEDES.l.nome} · ${HTO_SEDES.l.end}`]])}<span class="mini muted" id="ho-sede-dica"></span></div>
+        <div class="ho-rota"><div><span>Trajeto</span><b id="ho-trajeto">—</b></div><div><span>Ida e volta</span><b id="ho-km">—</b></div><div><span>Tempo de estrada</span><b id="ho-min">—</b></div></div>
+        <div class="field"><label>Qual o valor do deslocamento? (R$ por km rodado)</label>${inp('vkm', 'type="number" step="0.01" min="0" placeholder="Ex.: 3,50"')}</div></div>
+      <div class="ho-desp"><b>Pedágios</b> <span class="mini muted">(calculados pelo sistema, pela rota)</span><div class="hintbox" id="ho-ped" style="margin:8px 0"></div>${chk('pedon', 'Cobrar os pedágios na proposta')}<br>${chk('pedsoma', 'Somar ao valor do deslocamento (uma linha só)')}</div>
+      <div class="ho-desp">${chk('alion', '<b>Alimentação</b>')}<div class="fgrid3" id="ho-ali-box"><div class="field"><label>R$ por pessoa/dia</label>${inp('ali', 'type="number" step="0.01" min="0"')}</div><div class="field"><label>Pessoas</label>${inp('alip', 'type="number" min="1"')}</div><div class="field"><label>Dias</label>${inp('alid', 'type="number" min="1"')}</div></div></div>
+      <div class="ho-desp">${chk('hoson', '<b>Hospedagem</b>')}<div class="fgrid3" id="ho-hos-box"><div class="field"><label>R$ por pessoa/noite</label>${inp('hos', 'type="number" step="0.01" min="0"')}</div><div class="field"><label>Pessoas</label>${inp('hosp', 'type="number" min="1"')}</div><div class="field"><label>Noites</label>${inp('hosn', 'type="number" min="1"')}</div></div></div></div>
+
+    <div class="card"><h4>4 · Condições</h4><div class="fgrid">
+      <div class="field"><label>Validade (dias)</label>${inp('val', 'type="number" min="1"')}</div>
+      <div class="field"><label>Desconto</label><div style="display:flex;gap:8px">${inp('desc', 'type="number" step="0.01" min="0" placeholder="0,00"')}${sel('desct', [['p', '%'], ['v', 'R$']])}</div></div>
+      <div class="field"><label>Aplicar o desconto sobre</label>${sel('descb', [['a', 'O total (tratamento + despesas)'], ['t', 'Somente o tratamento HT']])}</div>
+      <div class="field"><label>Forma de pagamento</label>${inp('pag')}</div></div></div>
+  </div>
+  <div class="card ho-resumo"><h4>Resumo do orçamento</h4><div id="ho-resumo"></div>
+    <button class="btn primary" id="ho-gerar" style="width:100%;margin-top:10px">Gerar proposta</button><button class="btn" id="ho-limpar" style="width:100%;margin-top:8px">Novo orçamento (limpar)</button>
+    <p class="hint" style="margin:8px 0 0">Na proposta você escolhe salvar na pasta ou imprimir em PDF. O orçamento não fica gravado no sistema.</p></div></div>`;
+  $$('[data-ho]').forEach(el=>{
+    const k = el.dataset.ho, ler = ()=>{ o[k] = el.type === 'checkbox' ? el.checked : el.value; };
+    if(k === 'cli'){ el.onchange = ()=>{ ler(); htoPreencheCliente(); }; return; }
+    el.oninput = ()=>{ ler(); htoAtualiza(); }; el.onchange = ()=>{ ler(); htoAtualiza(); };
+  });
+  $('#ho-gerar').onclick = ()=>{ if(!o.cli.trim()){ toast('Informe o cliente.', true); return; } o.numero = 'HT-' + TODAY.replace(/-/g, '') + '-' + new Date().toTimeString().slice(0, 5).replace(':', ''); AG.orcVer = true; agOrcamento(); window.scrollTo(0, 0); };
+  $('#ho-limpar').onclick = ()=>{ if(confirm('Limpar o orçamento e começar outro?')){ AG.orc = htoNovo(); AG.orcVer = false; agOrcamento(); } };
+  htoAtualiza();
+}
+function htoPreencheCliente(){
+  const o = AG.orc, c = agCliente({ cliente:o.cli });
+  if(c){ o.cli = c.nome; o.cnpj = c.cnpj || ''; o.cidade = c.cidade || ''; o.end = c.endereco || ''; o.ac = c.contato || ''; o.tel = c.telefone || ''; }
+  // sugere a sede mais próxima
+  const a = htoRota(o, 'c'), b = htoRota(o, 'l'); if(a.km != null && b.km != null) o.sede = a.km <= b.km ? 'c' : 'l';
+  htoForm();
+}
+function htoAtualiza(){
+  const o = AG.orc, e = htoCalc(o), sedeNome = HTO_SEDES[o.sede].nome;
+  LS.set('ho-memoria', { vkm:o.vkm, ali:o.ali, hos:o.hos });
+  $('#ho-trajeto').textContent = e.r.km == null ? 'informe a cidade' : `${e.S.cid} → ${o.cidade || '?'}`;
+  $('#ho-km').textContent = e.r.km == null ? '—' : N0(e.r.km) + ' km'; $('#ho-min').textContent = e.r.min == null ? '—' : htoTempo(e.r.min);
+  const dica = $('#ho-sede-dica');
+  if(e.r.km != null && e.rOutra.km != null) dica.textContent = e.r.km <= e.rOutra.km ? 'É a sede mais próxima deste cliente.' : `Atenção: a ${HTO_SEDES[e.outra].nome} fica mais perto (${N0(e.rOutra.km / 2)} km contra ${N0(e.r.km / 2)} km de ida).`; else dica.textContent = '';
+  $('#ho-ped').textContent = e.r.km == null ? 'Informe a cidade do cliente para calcular.' : e.pedCalc == null ? 'Não foi possível calcular os pedágios deste trajeto.' : e.pedCalc > 0 ? `Pedágios no trajeto, ida e volta: R$ ${BRL(e.pedCalc)}` : 'Nenhuma praça de pedágio neste trajeto.';
+  $('#ho-ali-box').style.opacity = o.alion ? 1 : .45; $('#ho-hos-box').style.opacity = o.hoson ? 1 : .45;
+  const falta = []; if(e.vkm == null) falta.push('o valor do deslocamento (R$/km)'); if(e.trat == null) falta.push('o valor do tratamento'); if(o.alion && e.aliV == null) falta.push('o valor da alimentação'); if(o.hoson && e.hosV == null) falta.push('o valor da hospedagem');
+  if(e.r.km == null) falta.push('a cidade do cliente');
+  const deslTot = e.desl != null ? e.desl + (e.soma ? e.ped : 0) : null;
+  $('#ho-resumo').innerHTML = `
+    <div class="ho-bloco">Tratamento HT</div>
+    <div class="ho-linha"><div>${e.q} tratamento(s) × ${e.vtrat != null ? brl(e.vtrat) : '—'}<small>${HTO_PADRAO[o.padrao]}</small></div><b>${e.trat != null ? brl(e.trat) : '—'}</b></div>
+    ${e.desc && e.soTrat ? `<div class="ho-linha"><div>${esc(e.descRot)}</div><b>− ${brl(e.desc)}</b></div><div class="ho-linha sub"><span>Tratamento com desconto</span><b>${brl((e.trat || 0) - e.desc)}</b></div>` : ''}
+    <div class="ho-bloco">Despesas adicionais</div>
+    <div class="ho-linha"><div>Deslocamento${e.soma ? ' + pedágios' : ''}<small>${e.r.km != null ? N0(e.r.km) : '—'} km (ida e volta) × ${e.vkm != null ? brl(e.vkm) : '—'}/km${e.soma ? ' + ' + brl(e.ped) + ' de pedágios' : ''}</small></div><b>${deslTot != null ? brl(deslTot) : '—'}</b></div>
+    ${e.ped > 0 && !e.soma ? `<div class="ho-linha"><div>Pedágios<small>calculados pela rota</small></div><b>${brl(e.ped)}</b></div>` : ''}
+    ${o.alion ? `<div class="ho-linha"><div>Alimentação<small>${e.aliP} pessoa(s) × ${e.aliD} dia(s) × ${e.aliV != null ? brl(e.aliV) : '—'}</small></div><b>${e.aliV != null ? brl(e.ali) : '—'}</b></div>` : ''}
+    ${o.hoson ? `<div class="ho-linha"><div>Hospedagem<small>${e.hosP} pessoa(s) × ${e.hosN} noite(s) × ${e.hosV != null ? brl(e.hosV) : '—'}</small></div><b>${e.hosV != null ? brl(e.hos) : '—'}</b></div>` : ''}
+    <div class="ho-linha sub"><span>Subtotal das despesas</span><b>${brl(e.despesas)}</b></div>
+    ${e.desc && !e.soTrat ? `<div class="ho-linha sub"><span>Subtotal</span><b>${brl(e.bruto)}</b></div><div class="ho-linha"><div>${esc(e.descRot)}</div><b>− ${brl(e.desc)}</b></div>` : ''}
+    <div class="ho-linha total"><span>Total</span><b>${brl(e.total)}</b></div>
+    ${falta.length ? `<p class="mini" style="color:var(--bad);margin:8px 0 0">Falta informar: ${falta.join(', ')}.</p>` : ''}`;
+}
+
+/* proposta: documento HTML completo no padrão do site da Mann */
+const HTO_CSS = `:root{--red:#e31e24;--red-dark:#b8161b;--ink:#231f20;--ink-2:#3b3a3c;--muted:#6b6e73;--line:#e7e8ea;--bg-soft:#f6f7f8;--radius:14px;--shadow:0 10px 30px rgba(35,31,32,.08);--shadow-lg:0 20px 50px rgba(35,31,32,.16);--font-title:'Sora',sans-serif;--font:'Inter',system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;font-family:var(--font);color:var(--ink-2);background:#eceef0;line-height:1.55}
+h1,h2,h3,h4{font-family:var(--font-title);color:var(--ink);line-height:1.2;margin:0 0 .5em;letter-spacing:-.02em}
+.doc{max-width:900px;margin:22px auto;background:#fff;box-shadow:var(--shadow-lg);border-radius:6px;overflow:hidden}
+.d-top{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 34px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.d-logos{display:flex;align-items:center;gap:14px}.d-logos img{height:42px}.d-logos i{width:1px;height:34px;background:var(--line)}
+.d-num{font-size:12px;color:var(--muted);text-align:right}.d-num b{color:var(--ink)}
+.d-hero{background:linear-gradient(180deg,#fff 0%,var(--bg-soft) 100%);padding:44px 34px 40px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:.76rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin-bottom:14px}
+.eyebrow::before{content:"";width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid var(--red)}
+.d-hero h1{font-size:clamp(2rem,4.2vw,2.9rem);font-weight:700;margin-bottom:12px}.d-hero h1 em{font-style:normal;color:var(--red)}
+.lead{font-size:1.06rem;color:var(--muted);max-width:640px;margin:0}
+.sec{padding:38px 34px}.sec.soft{background:var(--bg-soft)}.sec h2{font-size:1.55rem;font-weight:700}
+.split{display:grid;grid-template-columns:1.1fr 1fr;gap:34px;align-items:center}
+@media(max-width:760px){.split{grid-template-columns:1fr}}
+.check-list{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+.check-list li{display:flex;gap:10px;align-items:flex-start;font-size:.95rem}.check-list li::before{content:"✓";color:var(--red);font-weight:800}.check-list li span{flex:1}
+.media{position:relative}.media img{width:100%;border-radius:var(--radius);display:block;box-shadow:var(--shadow)}
+.float-card{position:absolute;left:-14px;bottom:-18px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow-lg);font-size:.82rem;color:var(--muted)}
+.float-card strong{display:block;font-family:var(--font-title);color:var(--ink);font-size:1.15rem}
+.cliente{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 24px;margin-top:6px}
+.cliente div span{display:block;font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.cliente div b{color:var(--ink);font-size:.98rem}.cliente .w{grid-column:1/-1}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}@media(max-width:760px){.steps{grid-template-columns:1fr 1fr}}
+.step{position:relative;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:56px 14px 16px}
+.step::before{content:attr(data-n);position:absolute;top:14px;left:14px;width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-family:var(--font-title);font-weight:700;font-size:.9rem}
+.step h3{font-size:.95rem;margin-bottom:4px}.step p{margin:0;font-size:.82rem;color:var(--muted)}
+h3.bl{font-size:1.05rem;border-left:4px solid var(--red);padding-left:10px;margin:0 0 4px}
+table.inv{width:100%;border-collapse:collapse;margin-top:12px}
+table.inv th{text-align:left;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:2px solid var(--ink)}
+table.inv td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:.95rem}table.inv td small{display:block;color:var(--muted);font-size:.8rem;margin-top:2px}table.inv .n{text-align:right;white-space:nowrap}
+.subt{display:flex;justify-content:space-between;padding:10px;font-weight:600;color:var(--ink);border-bottom:1px solid var(--line)}
+.total-box{display:flex;justify-content:space-between;align-items:center;background:var(--red);color:#fff;border-radius:var(--radius);padding:18px 22px;margin-top:16px}
+.total-box span{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;opacity:.92}.total-box b{font-family:var(--font-title);font-size:1.9rem}
+.cond{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px}@media(max-width:760px){.cond{grid-template-columns:1fr}}
+.cond div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.cond span{display:block;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.cond b{color:var(--ink);font-size:.95rem}
+.cta{background:var(--ink);color:#fff;padding:30px 34px;display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap}
+.cta h2{color:#fff;margin:0 0 4px;font-size:1.4rem}.cta p{margin:0;color:#cfd0d2;font-size:.95rem}.cta .contato{text-align:right;font-size:.9rem;color:#fff}.cta .contato b{color:var(--red);font-family:var(--font-title)}
+.d-foot{padding:16px 34px;font-size:.76rem;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line)}
+@media print{body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.doc{box-shadow:none;margin:0;max-width:none}.sec,.step,table.inv tr,.total-box,.cond{break-inside:avoid}}`;
+async function htoImagens(){
+  if(AG.orcImg) return AG.orcImg;
+  const dados = async url=>{ const r = await fetch(url); if(!r.ok) throw new Error('imagem ' + url); const b = await r.blob(); return await new Promise((ok, no)=>{ const f = new FileReader(); f.onload = ()=>ok(f.result); f.onerror = no; f.readAsDataURL(b); }); };
+  const [foto, mann, exata] = await Promise.all([dados('ht-unidade-movel.jpg'), dados('logo-mann.png'), dados('logo-exata.png')]);
+  return AG.orcImg = { foto, mann, exata };
+}
+function htoDocumento(o, e, im){
+  const std = HTO_PADRAO[o.padrao], deslTot = e.desl != null ? e.desl + (e.soma ? e.ped : 0) : null, cidade = o.cidade || '';
+  const aInf = v => v != null ? brl(v) : 'a informar', linhas = [];
+  linhas.push(`<tr><td><b>Deslocamento da unidade móvel${e.soma ? ' (com pedágios)' : ''}</b><small>${esc(e.S.end)} → ${esc(cidade)} e volta · ${e.r.km != null ? N0(e.r.km) : '—'} km${e.soma ? ' · pedágios de ' + brl(e.ped) + ' incluídos' : ''}</small></td><td class="n">${e.r.km != null ? N0(e.r.km) + ' km' : '—'}</td><td class="n">${aInf(e.vkm)}</td><td class="n">${deslTot != null ? brl(deslTot) : '—'}</td></tr>`);
+  if(e.ped > 0 && !e.soma) linhas.push(`<tr><td><b>Pedágios do trajeto</b><small>calculados pela rota · ida e volta</small></td><td class="n">1</td><td class="n">${brl(e.ped)}</td><td class="n">${brl(e.ped)}</td></tr>`);
+  if(o.alion) linhas.push(`<tr><td><b>Alimentação da equipe</b><small>${e.aliP} pessoa(s) · ${e.aliD} dia(s)</small></td><td class="n">${e.aliP * e.aliD}</td><td class="n">${aInf(e.aliV)}</td><td class="n">${e.aliV != null ? brl(e.ali) : '—'}</td></tr>`);
+  if(o.hoson) linhas.push(`<tr><td><b>Hospedagem da equipe</b><small>${e.hosP} pessoa(s) · ${e.hosN} noite(s)</small></td><td class="n">${e.hosP * e.hosN}</td><td class="n">${aInf(e.hosV)}</td><td class="n">${e.hosV != null ? brl(e.hos) : '—'}</td></tr>`);
+  const corpo = `<article class="doc">
+  <div class="d-top"><div class="d-logos"><img src="${im.mann}" alt="Mann"><i></i><img src="${im.exata}" alt="Exata"></div><div class="d-num"><b>Proposta ${esc(o.numero)}</b><br>Emitida em ${dBR(TODAY)} · válida até ${dBR(e.validade)}</div></div>
+  <div class="d-hero"><span class="eyebrow">NIMF 15 · ISPM 15 · IPPC/FAO</span><h1>Proposta de tratamento <em>HT</em></h1>
+    <p class="lead">Tratamento térmico quarentenário de embalagens e suportes de madeira, feito no pátio da sua empresa, para a sua carga seguir para exportação sem retenção no destino.</p></div>
+  <div class="sec"><span class="eyebrow">Para</span><h2>${esc(o.cli)}</h2><div class="cliente">${o.cnpj ? `<div><span>CNPJ</span><b>${esc(o.cnpj)}</b></div>` : ''}${o.ac ? `<div><span>A/C</span><b>${esc(o.ac)}</b></div>` : ''}${o.tel ? `<div><span>Telefone</span><b>${esc(o.tel)}</b></div>` : ''}${o.end || cidade ? `<div class="w"><span>Endereço do tratamento</span><b>${esc([o.end, cidade && !String(o.end).includes(cidade) ? cidade : ''].filter(Boolean).join(' · '))}</b></div>` : ''}</div></div>
+  <div class="sec soft"><div class="split"><div><span class="eyebrow">O que é o tratamento HT</span><h2>Calor controlado no lugar de produtos químicos</h2>
+      <p>O HT (<i>heat treatment</i>) aquece a madeira em uma câmara térmica montada no seu pátio e a mantém na temperatura exigida pelo tempo determinado. Insetos e larvas são eliminados e a madeira segue sem resíduos. Ao final, cada peça é carimbada com a marca <b>IPPC HT</b> e o lote de tratamento, e o certificado sai em menos de 24 horas.</p>
+      <ul class="check-list"><li><span>Padrão escolhido: <b>${std}</b></span></li><li><span>Credenciamento MAPA: <b>BR-PR0765</b> e <b>BR-SC0649</b></span></li><li><span>Monitoramento por sensores, com registro da curva de temperatura</span></li></ul></div>
+    <div class="media"><img src="${im.foto}" alt="Câmara térmica montada no galpão do cliente"><div class="float-card"><strong>56 °C · 30 min</strong>NIMF 15<br><b>72 °C · 75 min</b> padrão americano</div></div></div></div>
+  <div class="sec"><span class="eyebrow">Passo a passo</span><h2>Como é o atendimento</h2><div class="steps"><div class="step" data-n="1"><h3>Agendamento</h3><p>Combinamos o dia com até 24 h de antecedência.</p></div><div class="step" data-n="2"><h3>Montagem</h3><p>A unidade móvel chega e a câmara é montada sobre as peças.</p></div><div class="step" data-n="3"><h3>Tratamento</h3><p>Temperatura e tempo monitorados por sensores.</p></div><div class="step" data-n="4"><h3>Carimbo</h3><p>Marca IPPC HT + lote em cada peça.</p></div><div class="step" data-n="5"><h3>Certificado</h3><p>Emitido em menos de 24 horas.</p></div></div></div>
+  <div class="sec soft"><span class="eyebrow">O que precisamos de você</span><h2>Condições para realizar o tratamento</h2><ul class="check-list">
+    <li><span><b>Energia elétrica no local: ${e.volt || 'a confirmar'}</b>, em tomada trifásica de quatro polos.</span></li><li><span>Empilhadeira no local para movimentar a carga.</span></li><li><span>Espaço para a lona de tratamento de 7,5 × 2,8 × 3 metros.</span></li><li><span>Funcionário da sua empresa para auxiliar na marcação, conforme o volume.</span></li><li><span>Agendamento com até 24 horas de antecedência.</span></li></ul></div>
+  <div class="sec"><span class="eyebrow">Investimento</span><h2>Valores desta proposta</h2>
+    <h3 class="bl">Tratamento HT</h3>
+    <table class="inv"><thead><tr><th>Descrição</th><th class="n">Qtd.</th><th class="n">Valor unit.</th><th class="n">Total</th></tr></thead><tbody><tr><td><b>Tratamento fitossanitário HT</b><small>${esc(o.mat)}${o.qtd ? ' · ' + esc(o.qtd) : ''} · ${std}</small></td><td class="n">${e.q}</td><td class="n">${aInf(e.vtrat)}</td><td class="n">${e.trat != null ? brl(e.trat) : '—'}</td></tr></tbody></table>
+    <div class="subt"><span>Subtotal do tratamento</span><b>${brl(e.trat || 0)}</b></div>
+    ${e.desc && e.soTrat ? `<div class="subt"><span>${esc(e.descRot)}</span><b style="color:#2f8f5b">− ${brl(e.desc)}</b></div><div class="subt"><span>Tratamento com desconto</span><b>${brl((e.trat || 0) - e.desc)}</b></div>` : ''}
+    <h3 class="bl" style="margin-top:26px">Despesas adicionais</h3>
+    <table class="inv"><thead><tr><th>Descrição</th><th class="n">Qtd.</th><th class="n">Valor unit.</th><th class="n">Total</th></tr></thead><tbody>${linhas.join('')}</tbody></table>
+    <div class="subt"><span>Subtotal das despesas adicionais</span><b>${brl(e.despesas)}</b></div>
+    ${e.desc && !e.soTrat ? `<div class="subt"><span>Subtotal (tratamento + despesas)</span><b>${brl(e.bruto)}</b></div><div class="subt"><span>${esc(e.descRot)}</span><b style="color:#2f8f5b">− ${brl(e.desc)}</b></div>` : ''}
+    <div class="total-box"><span>Valor total</span><b>${brl(e.total)}</b></div>
+    <div class="cond"><div><span>Forma de pagamento</span><b>${esc(o.pag || '—')}</b></div><div><span>Prazo</span><b>Agendamento com até 24 h de antecedência</b></div><div><span>Validade</span><b>${dBR(e.validade)}</b></div></div></div>
+  <div class="cta"><div><h2>Pronto para exportar com segurança?</h2><p>Aprovou a proposta? Fale com a nossa equipe e agende o tratamento.</p></div><div class="contato"><b>${esc(EMPRESA.fone)}</b><br>WhatsApp ${esc(EMPRESA.zap)}<br>${esc(EMPRESA.site)}</div></div>
+  <div class="d-foot"><span><b>MANN TRATAMENTOS FITOSSANITÁRIOS · EXATA AMBIENTAL</b></span><span>Credenciada no MAPA: BR-PR0765 · BR-SC0649</span></div></article>`;
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proposta ${esc(o.numero)} - ${esc(o.cli)}</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><style>${HTO_CSS}</style></head><body>${corpo}</body></html>`;
+}
+/* pasta escolhida pelo usuário (lembrada entre as sessões) */
+const htoIdb = ()=>new Promise((ok, no)=>{ const r = indexedDB.open('ht-orcamento', 1); r.onupgradeneeded = ()=>r.result.createObjectStore('k'); r.onsuccess = ()=>ok(r.result); r.onerror = ()=>no(r.error); });
+async function htoPastaGet(){ try{ const db = await htoIdb(); return await new Promise(ok=>{ const q = db.transaction('k').objectStore('k').get('pasta'); q.onsuccess = ()=>ok(q.result || null); q.onerror = ()=>ok(null); }); }catch(e){ return null; } }
+async function htoPastaSet(h){ const db = await htoIdb(); await new Promise((ok, no)=>{ const q = db.transaction('k', 'readwrite').objectStore('k').put(h, 'pasta'); q.onsuccess = ()=>ok(); q.onerror = ()=>no(q.error); }); }
+async function htoSalvar(html, nome, trocar){
+  if(!window.showDirectoryPicker){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type:'text/html' })); a.download = nome; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000); return null; }
+  let h = trocar ? null : await htoPastaGet();
+  if(h){ let p = await h.queryPermission({ mode:'readwrite' }); if(p !== 'granted') p = await h.requestPermission({ mode:'readwrite' }); if(p !== 'granted') h = null; }
+  if(!h){ h = await window.showDirectoryPicker({ mode:'readwrite', id:'ht-orcamentos', startIn:'desktop' }); await htoPastaSet(h); }
+  const f = await h.getFileHandle(nome, { create:true }), w = await f.createWritable(); await w.write(new Blob([html], { type:'text/html' })); await w.close();
+  return h.name;
+}
+async function htoProposta(){
+  const o = AG.orc, e = htoCalc(o), nome = `Proposta HT - ${String(o.cli).replace(/[\\/:*?"<>|]+/g, ' ').trim()} - ${TODAY}.html`;
+  $('#ag-corpo').innerHTML = `<div class="ag-data"><button class="btn" id="ho-voltar">← Editar</button><button class="btn primary" id="ho-pasta">Salvar na pasta</button><button class="btn" id="ho-pdf">Imprimir / Salvar PDF</button><button class="btn sm" id="ho-trocar">Trocar pasta</button></div>
+    <p class="hint" style="margin:0 0 10px">Proposta ${esc(o.numero)}. “Salvar na pasta” grava o arquivo ${esc(nome)}; na primeira vez o navegador pede a pasta.</p><iframe id="ho-frame" title="Proposta" style="width:100%;height:900px;border:1px solid var(--border);border-radius:var(--radius);background:#eceef0"></iframe>`;
+  $('#ho-voltar').onclick = ()=>{ AG.orcVer = false; agOrcamento(); };
+  let html = '';
+  try{ html = htoDocumento(o, e, await htoImagens()); }catch(err){ console.error(err); toast('Não foi possível carregar as imagens da proposta: ' + err.message, true); return; }
+  const fr = $('#ho-frame'); fr.onload = ()=>{ try{ fr.style.height = (fr.contentDocument.documentElement.scrollHeight + 6) + 'px'; }catch(x){} }; fr.srcdoc = html;
+  const salvar = async trocar=>{ try{ const pasta = await htoSalvar(html, nome, trocar); toast(pasta ? `Proposta salva na pasta “${pasta}”.` : 'Proposta baixada pelo navegador.'); }catch(err){ if(err && err.name === 'AbortError') return; console.error(err); toast('Não foi possível salvar: ' + err.message, true); } };
+  $('#ho-pasta').onclick = ()=>salvar(false); $('#ho-trocar').onclick = ()=>salvar(true);
+  $('#ho-pdf').onclick = ()=>{ fr.contentWindow.focus(); fr.contentWindow.print(); };
 }
 function agClientes(){
   const q = normHt(AG.busca), corte = addDias(TODAY, -365);
