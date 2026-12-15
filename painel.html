@@ -430,6 +430,18 @@ iframe.embed.com-abas{height:calc(100vh - 200px);}
 table.ag-sem td{vertical-align:top;white-space:normal;min-width:135px;font-size:12.5px;}
 table.ag-sem td:first-child{min-width:90px;}
 .ag-cel{cursor:pointer;}
+.ag-vsel{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
+.ag-vsel .btn{border:2px solid var(--cor);font-weight:700;min-width:64px;}
+.ag-vsel .btn.on{background:var(--cor);color:#fff;}
+.ag-vsel .btn small{display:block;font-weight:400;font-size:11px;}
+.ag-legenda{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 8px;font-size:12.5px;}
+.ag-legenda i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px;}
+.ag-rdias{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin:14px 0;}
+.ag-rdia{border-top:6px solid var(--cor);padding:12px;display:flex;flex-direction:column;gap:7px;}
+.ag-rdia h4{margin:0;text-transform:capitalize;}
+.ag-rpar{display:flex;gap:8px;align-items:flex-start;}
+.ag-rnum{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:700 12px var(--font-mono);}
+.ag-rleg{padding-left:30px;}
 .ag-cards{grid-template-columns:repeat(5,1fr);}
 @media (max-width:1000px){ .ag-cards{grid-template-columns:repeat(2,1fr);} }
 .ag-pe details summary{cursor:pointer;}
@@ -2037,12 +2049,12 @@ function agDesenha(){
   $('#app').innerHTML = `
   <div class="pagehead"><div><h2>Agendamento HT</h2><p>Programação diária por veículo, com os clientes vizinhos na mesma rota.</p></div>
     <div class="acts">${AG.tab === 'dia' ? `<button class="btn" id="ag-copiar">Copiar programação</button><button class="btn" id="ag-organizar">Organizar rotas</button>` : ''}<button class="btn" id="ag-planilha">Enviar planilha</button><button class="btn primary" id="ag-novo">+ Novo agendamento</button></div></div>
-  <div class="tabs">${[['dia','Agenda do dia'],['semana','Semana'],['clientes','Clientes'],['veiculos','Veículos e bases'],['pedagios','Pedágios']].map(t=>`<button data-ag-tab="${t[0]}" class="${AG.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+  <div class="tabs">${[['dia','Agenda do dia'],['semana','Semana'],['rota','Rota da semana'],['clientes','Clientes'],['veiculos','Veículos e bases'],['pedagios','Pedágios']].map(t=>`<button data-ag-tab="${t[0]}" class="${AG.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
   <div id="ag-corpo"></div>`;
   $$('[data-ag-tab]').forEach(b=>b.onclick = ()=>{ AG.tab = b.dataset.agTab; agDesenha(); });
   $('#ag-novo').onclick = ()=>agEditar(null, { data:AG.data });
   $('#ag-planilha').onclick = agEnviarPlanilha;
-  if(AG.tab === 'dia') agDia(); else if(AG.tab === 'semana') agSemana(); else if(AG.tab === 'clientes') agClientes(); else if(AG.tab === 'pedagios') agPedagiosTela(); else agVeiculos();
+  if(AG.tab === 'dia') agDia(); else if(AG.tab === 'semana') agSemana(); else if(AG.tab === 'rota') agRotaSemana(); else if(AG.tab === 'clientes') agClientes(); else if(AG.tab === 'pedagios') agPedagiosTela(); else agVeiculos();
   window.scrollTo(0, rolagem);
 }
 function agNavData(passo){
@@ -2249,6 +2261,85 @@ function agSemana(){
   <p class="hint">Toque em um dia para abrir a agenda dele.</p>`;
   agLigaData();
   $$('[data-ag-diaw]').forEach(c=>c.onclick = ()=>{ AG.data = c.dataset.agDiaw; AG.tab = 'dia'; agDesenha(); });
+}
+/* ---- rota da semana de um veículo ---- */
+const AG_DIACOR = ['#1f5ea8','#c0392b','#2f8f5b','#b8790f','#7a5ea8','#00838f','#555555'];   // segunda a domingo
+const agDur = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+function agRotaSemana(){
+  const dow = new Date(AG.data + 'T12:00:00Z').getUTCDay(), seg = addDias(AG.data, dow === 0 ? -6 : 1 - dow);
+  const semana = [0,1,2,3,4,5,6].map(i=>addDias(seg, i));
+  const qtd = v => semana.reduce((s, x)=>s + agDoVeic(x, v).length, 0);
+  if(!AG.rotaVeic || !HT.includes(AG.rotaVeic)) AG.rotaVeic = HT.find(v=>qtd(v)) || HT[0];
+  const v = AG.rotaVeic, dias = semana.filter((x, i)=>i < 6 || agDoVeic(x, v).length);
+  const sem = dias.map(x=>{
+    const l = agDoVeic(x, v), vi = agVeic(x, v), per = l.length ? agPercorre(vi, l) : null, cor = AG_DIACOR[(new Date(x + 'T12:00:00Z').getUTCDay() + 6) % 7];
+    // ordem que gasta menos, só quando o dia ainda não foi feito
+    let sug = null;
+    if(per && l.length > 1 && !l.some(j=>j.hora_real || j.status === 'realizado')){
+      try{ const o = agOrdena(vi, l);
+        if(o.custo < agCusto(vi, l) - 1 && o.ordem.some((j, k)=>j !== l[k])){ const np = agPercorre(vi, o.ordem); sug = { ordem:o.ordem, dkm:per.kmDia - np.kmDia, dped:per.pedagio - np.pedagio }; } }catch(e){ console.error(e); }
+    }
+    return { x, l, vi, per, cor, sug };
+  });
+  const usados = sem.filter(s=>s.per), kmTot = usados.reduce((s, r)=>s + r.per.kmDia, 0), pedTot = usados.reduce((s, r)=>s + r.per.pedagio, 0), nServ = usados.reduce((s, r)=>s + r.l.length, 0), nTrat = usados.reduce((s, r)=>s + r.per.ciclos, 0), noites = usados.filter(r=>r.per.pernoite).length;
+  const semPed = usados.some(r=>r.per.semPedagio);
+  $('#ag-corpo').innerHTML = `${agNavData(7)}
+  <div class="ag-vsel">${HT.map(h=>`<button class="btn ${h === v ? 'on' : ''}" data-ag-rv="${h}" style="--cor:${corVeic(h)}">${h}<small>${qtd(h)} serviço(s)</small></button>`).join('')}</div>
+  <div class="cards ag-cards">
+    <div class="card"><div class="l">Serviços na semana</div><div class="v">${nServ}</div><div class="s">${nTrat} tratamento(s) em ${usados.length} dia(s)</div></div>
+    <div class="card"><div class="l">Km da semana</div><div class="v">${N0(kmTot)}</div><div class="s">ida e, quando volta, o retorno à base</div></div>
+    <div class="card"><div class="l">Pedágios</div><div class="v">R$ ${BRL(pedTot)}</div><div class="s">${semPed ? 'há trecho sem cálculo de pedágio' : 'tarifa cheia, sem desconto de TAG'}</div></div>
+    <div class="card"><div class="l">Pernoites fora</div><div class="v">${noites}</div><div class="s">${noites ? 'o dia seguinte parte de onde ficou' : 'volta à base todos os dias'}</div></div>
+    <div class="card"><div class="l">Operador</div><div class="v" style="font-size:18px">${esc([...new Set(usados.map(r=>r.vi.operador).filter(Boolean))].join(', ') || '—')}</div><div class="s">${v}</div></div>
+  </div>
+  ${nServ ? `<div class="ag-legenda">${usados.map(s=>`<span><i style="background:${s.cor}"></i>${diaSem(s.x)} ${dBR(s.x).slice(0, 5)}</span>`).join('')}</div>
+  <div id="ag-mapa" class="ag-mapa"><div class="empty">Carregando o mapa…</div></div><p class="hint" id="ag-mapa-aviso"></p>` : `<div class="empty">${v} não tem serviços nesta semana.</div>`}
+  <div class="ag-rdias">${sem.map(s=>{
+    const { x, l, vi, per, cor, sug } = s;
+    if(!per) return `<div class="card ag-rdia" style="--cor:${cor}"><h4>${diaSem(x)}, ${dBR(x).slice(0, 5)}</h4><div class="mini muted">${vi.disponivel ? 'Sem serviços' : 'Veículo marcado como indisponível'}</div></div>`;
+    const ultimo = per.itens.filter(i=>i.p).pop(), volta = ultimo ? agViagem(ultimo.p, vi.base) : null, link = agMapsLink(vi, per);
+    let n = 1;
+    return `<div class="card ag-rdia" style="--cor:${cor}">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><h4>${diaSem(x)}, ${dBR(x).slice(0, 5)}</h4><b>${N0(per.kmDia)} km</b></div>
+      <div class="mini muted">Sai de ${esc(vi.origem.nome || vi.origem.cidade)}${vi.daVespera ? ' (onde ficou na véspera)' : ''} · ${esc(vi.cfg.saida)}${per.antecipar ? ' · primeiro cliente é longe: sair na véspera ou de madrugada' : ''}</div>
+      ${per.itens.map(it=>{ const num = n; n += it.j.ciclos || 1;
+        const leg = it.p ? (it.km >= 1 ? `${N0(it.km)} km · ${agDur(it.min)}${it.ped ? ' · pedágio R$ ' + BRL(it.ped) : ''}` : 'sem deslocamento relevante') : 'cidade não informada: distância não calculada';
+        return `<div class="ag-rleg mini muted">↓ ${leg}</div>
+        <div class="ag-rpar"><span class="ag-rnum" style="background:${cor}">${per.itens.indexOf(it) + 1}</span><div><b>${esc(it.j.cliente)}</b> <span class="mono">${paraHora(it.ini)}</span><div class="mini">${esc(it.j.cidade || (it.p && it.p.cidade) || '')}${(it.j.ciclos || 1) > 1 ? ` · ${it.j.ciclos} tratamentos (${num}º ao ${num + it.j.ciclos - 1}º)` : ''}${it.j.quant ? ' · ' + esc(it.j.quant) : ''}${it.j.hora_marcada ? ` · <span class="badge warn">hora marcada ${esc(it.j.hora_marcada)}</span>` : ''}${it.atraso ? ' <span class="badge bad">chega atrasado</span>' : ''}</div></div></div>`; }).join('')}
+      <div class="ag-rleg mini muted">${per.volta ? `↓ volta à base: ${volta ? N0(volta.km) + ' km · ' + agDur(volta.min) : ''} · termina ${paraHora(per.fim)}` : `pernoita em ${esc(per.pernoite ? per.pernoite.cidade : '?')} · termina ${paraHora(per.fim)}`}</div>
+      <div class="mini">Pedágio do dia: <b>R$ ${BRL(per.pedagio)}</b>${per.ciclos > (vi.cfg.max_ciclos || 3) ? ` <span class="badge bad">${per.ciclos} ciclos (limite ${vi.cfg.max_ciclos})</span>` : ''}${per.extra && x >= TODAY ? ` <span class="badge warn">termina depois das ${esc(vi.cfg.fim)}</span>` : ''}</div>
+      ${sug ? `<div class="hintbox"><b>Ordem melhor:</b> ${sug.ordem.map(j=>esc(j.cliente)).join(' → ')}<div class="mini">${sug.dkm >= 1 ? `economiza ${N0(sug.dkm)} km${sug.dped >= 0.5 ? ' e R$ ' + BRL(sug.dped) + ' de pedágio' : ''}` : 'encaixa melhor nos horários marcados'}</div><button class="btn sm" data-ag-ordem="${x}">Aplicar esta ordem</button></div>` : ''}
+      <div class="ag-links">${link ? `<a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">Rota no Google Maps ↗</a>` : ''}<button class="btn sm" data-ag-diaw="${x}">Abrir o dia</button></div>
+    </div>`; }).join('')}</div>
+  <p class="hint">Mostra o percurso de ${v} do começo ao fim da semana, dia a dia. Se o veículo não volta à base num dia, o dia seguinte já parte de onde ele ficou. Para mudar o veículo ou a ordem de um serviço, abra o dia.</p>`;
+  agLigaData();
+  $$('[data-ag-rv]').forEach(b=>b.onclick = ()=>{ AG.rotaVeic = b.dataset.agRv; agDesenha(); });
+  $$('[data-ag-diaw]').forEach(b=>b.onclick = ()=>{ AG.data = b.dataset.agDiaw; AG.tab = 'dia'; agDesenha(); });
+  $$('[data-ag-ordem]').forEach(b=>b.onclick = async ()=>{ const s = sem.find(z=>z.x === b.dataset.agOrdem); if(!s || !s.sug) return; b.disabled = true;
+    try{ await agRenumera(s.x, v, s.sug.ordem); toast('Ordem aplicada.'); agDesenha(); }catch(e){ toast('Erro: ' + e.message, true); b.disabled = false; } });
+  if(nServ) agMapaSemana(usados, v);
+}
+async function agMapaSemana(usados, v){
+  try{
+    if(!window.L){ if(!$('#ag-leaflet-css')){ const l = document.createElement('link'); l.id = 'ag-leaflet-css'; l.rel = 'stylesheet'; l.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(l); }
+      await carregaScript('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'); }
+  }catch(e){ const d = $('#ag-mapa'); if(d) d.innerHTML = '<div class="empty">Não foi possível carregar o mapa (verifique a internet).</div>'; return; }
+  const div = $('#ag-mapa'); if(!div) return;
+  if(AG.mapa){ AG.mapa.remove(); AG.mapa = null; }
+  div.innerHTML = ''; const mapa = AG.mapa = L.map(div, { scrollWheelZoom:false });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:18, attribution:'© OpenStreetMap' }).addTo(mapa);
+  const todos = [], vistos = {}, trechos = [];
+  const desloca = p=>{ const k = p.lat + ',' + p.lon, n = vistos[k] = (vistos[k] || 0) + 1; return n === 1 ? [p.lat, p.lon] : [p.lat + 0.012 * Math.cos(n * 2.1), p.lon + 0.012 * Math.sin(n * 2.1)]; };
+  usados.forEach(({ x, vi, per, cor })=>{
+    const ini = [vi.origem.lat, vi.origem.lon]; todos.push(ini);
+    L.circleMarker(ini, { radius:6, color:cor, fillColor:'#fff', fillOpacity:1, weight:3 }).addTo(mapa).bindTooltip(`${diaSem(x)} ${dBR(x).slice(0, 5)}: ${v} sai de ${esc(vi.origem.cidade)}`);
+    per.itens.forEach((it, i)=>{ if(!it.p) return; const pos = desloca(it.p); todos.push(pos);
+      L.marker(pos, { icon:L.divIcon({ className:'ag-pino', html:`<span style="background:${cor}">${i + 1}</span>`, iconSize:[24,24], iconAnchor:[12,12] }) }).addTo(mapa).bindTooltip(`${diaSem(x)} ${dBR(x).slice(0, 5)} · ${paraHora(it.ini)} · ${esc(it.j.cliente)} (${esc(it.p.cidade)})`); });
+    const pts = per.itens.filter(i=>i.p).map(i=>i.p);
+    if(pts.length){ trechos.push({ cor, pontos:[vi.origem, ...pts], volta:false }); if(per.volta) trechos.push({ cor, pontos:[pts[pts.length - 1], vi.base], volta:true }); }
+  });
+  if(todos.length) mapa.fitBounds(todos, { padding:[30,30], maxZoom:11 }); else mapa.setView([-25.2, -50.5], 7);
+  agDesenhaTracados(mapa, trechos);
 }
 function agClientes(){
   const q = normHt(AG.busca), corte = addDias(TODAY, -365);
