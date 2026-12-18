@@ -3029,6 +3029,47 @@ function agFichaCliente(id, receita){
 
 /* ---- janelas de edição ---- */
 function agDialogo(){ let d = $('#dlg-ag'); if(!d){ d = document.createElement('dialog'); d.id = 'dlg-ag'; document.body.appendChild(d); } if(d.open) d.close(); d.classList.remove('larga'); d.oncancel = null; return d; }
+// ordem de serviço do agendamento: uma folha A4 com os dados preenchidos e a execução para o operador anotar (nada é gravado)
+function agOsDocumento(j, im){
+  const c = agCliente(j) || {}, data = String(j.data), n = Math.max(1, j.ciclos || 1), vei = j.veic ? VEIC_NOME(j.veic) : {};
+  const operador = j.operador || (j.veic ? agVeic(data, j.veic).operador : ''), hora = String(j.hora_marcada || j.hora_prevista || '').slice(0, 5);
+  const numero = 'OS-HT-' + String(j.id).replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase();
+  const obs = j.obs && !/^Importado/.test(j.obs) ? j.obs : '';
+  const campo = (rot, val, cls = '')=>`<div class="c ${cls}"><span>${rot}</span><b>${esc(val || '')}</b></div>`;
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${numero} - ${esc(j.cliente)}</title><style>
+@page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0 auto;padding:16px;max-width:760px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#231f20;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{body{padding:0;max-width:none}}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #e31e24;padding-bottom:8px}header img{height:34px;margin-right:12px;vertical-align:middle}header .t{text-align:right}header h1{margin:0;font-size:17px}header .t div{font-size:11px;color:#555;margin-top:2px}
+h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;background:#231f20;color:#fff;padding:4px 8px;margin:10px 0 0}
+.g{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #bbb}.c{border:1px solid #bbb;border-width:0 1px 1px 0;padding:4px 8px;min-height:32px}.c span{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.08em;color:#666}.c b{font-size:12.5px;overflow-wrap:anywhere}.d{grid-column:span 2}.f{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th:first-child{width:46px}th,td{border:1px solid #bbb;padding:4px 6px;font-size:10.5px;text-align:left}td{height:26px}
+.chk{display:flex;flex-wrap:wrap;gap:6px 18px;border:1px solid #bbb;border-top:0;padding:7px 8px}.chk span::before{content:"";display:inline-block;width:10px;height:10px;border:1px solid #231f20;margin-right:5px;vertical-align:-1px}
+.lin{border:1px solid #bbb;border-top:0;height:52px;padding:4px 8px;white-space:pre-line}.ass{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:38px}.ass div{border-top:1px solid #231f20;text-align:center;padding-top:4px;font-size:10.5px}
+footer{margin-top:10px;font-size:9.5px;color:#666;text-align:center}
+</style></head><body>
+<header><div><img src="${im.mann}" alt="Mann"><img src="${im.exata}" alt="Exata"></div><div class="t"><h1>ORDEM DE SERVIÇO · TRATAMENTO HT</h1><div><b>${numero}</b> · emitida em ${dBR(TODAY)}</div></div></header>
+<h2>Cliente</h2><div class="g">${campo('Cliente', j.cliente, 'd')}${campo('Razão social', c.razao_social, 'd')}${campo('CNPJ / CPF', c.cnpj)}${campo('Contato', c.contato)}${campo('Telefone', c.telefone, 'd')}${campo('Endereço do tratamento', c.endereco, 'd f')}${campo('Cidade', j.cidade || c.cidade, 'd f')}</div>
+<h2>Agendamento</h2><div class="g">${campo('Data', `${dBR(data)} (${diaSem(data)})`)}${campo(j.hora_marcada ? 'Hora marcada' : 'Hora prevista', hora)}${campo('Veículo', [j.veic, vei.placa].filter(Boolean).join(' · '))}${campo('Operador', operador)}</div>
+<h2>Serviço</h2><div class="g">${campo('Material', j.material, 'd')}${campo('Quantidade', j.quant, 'd')}${campo('Tratamentos (ciclos)', String(n))}${campo('Horas por ciclo', String((j.duracao_min || 240) / 60).replace('.', ','))}<div class="c d"><span>Padrão</span><b>☐ NIMF 15 (56 °C / 30 min) &nbsp; ☐ Americano (72 °C / 75 min)</b></div>${campo('Observações', obs, 'f')}</div>
+<h2>Conferir no local</h2><div class="chk"><span>Energia 220 V</span><span>Energia 380 V</span><span>Empilhadeira disponível</span><span>Espaço para a lona (7,5 × 2,8 × 3 m)</span><span>Auxiliar para marcação</span><span>Material separado e gradeado</span></div>
+<h2>Execução</h2><div class="g">${campo('Chegada no cliente', '')}${campo('Saída do cliente', '')}${campo('Km na chegada', '')}${campo('Gás consumido', '')}</div>
+<table><thead><tr><th>Ciclo</th><th>Nº do ciclo (marca)</th><th>Início do aquecimento</th><th>Início do tratamento</th><th>Fim</th><th>Quantidade tratada</th></tr></thead><tbody>${Array.from({ length:Math.max(2, n) }, (_, k)=>`<tr><td>${k + 1}º</td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}</tbody></table>
+<h2>Ocorrências</h2><div class="lin"></div>
+<div class="ass"><div>Operador${operador ? ' · ' + esc(operador) : ''}</div><div>Responsável no cliente (nome e assinatura)</div></div>
+<footer>MANN Tratamentos Fitossanitários · EXATA Ambiental · MAPA ${HTO_CRED.p} · ${HTO_CRED.s} · ${esc(EMPRESA.fone)}</footer></body></html>`;
+}
+async function agOS(j){
+  const d = agDialogo(); d.classList.add('larga');
+  d.innerHTML = `<h3>Ordem de serviço</h3><iframe id="ag-os-frame" title="Ordem de serviço" style="width:100%;height:68vh;border:1px solid var(--border);border-radius:8px;background:#fff"></iframe>
+    <div class="dlg-actions"><button type="button" class="btn" id="ag-os-fechar" style="margin-right:auto">Fechar</button><button type="button" class="btn primary" id="ag-os-pdf" disabled>Imprimir / Salvar PDF</button></div>`;
+  $('#ag-os-fechar').onclick = ()=>d.close();
+  d.showModal();
+  try{
+    const html = agOsDocumento(j, await htoImagens()), fr = $('#ag-os-frame'), b = $('#ag-os-pdf'); if(!fr) return;
+    fr.onload = ()=>{ b.disabled = false; }; fr.srcdoc = html;
+    b.onclick = ()=>{ fr.contentWindow.focus(); fr.contentWindow.print(); };
+  }catch(e){ console.error(e); toast('Não foi possível montar a ordem de serviço: ' + e.message, true); }
+}
 // aviso de agendamento concluído: aparece na tela com o texto pronto para mandar ao cliente
 function agAviso(j, titulo){
   const c = agCliente(j), data = String(j.data), hora = String(j.hora_marcada || j.hora_prevista || '').slice(0, 5), n = j.ciclos || 1;
@@ -3039,8 +3080,9 @@ function agAviso(j, titulo){
   const tel = String((c && c.telefone) || '').replace(/\D/g, ''), zap = tel.length >= 10 && tel.length <= 13 ? (tel.length <= 11 ? '55' + tel : tel) : '';
   const d = agDialogo();
   d.innerHTML = `<h3>${titulo || '✅ Agendamento concluído'}</h3><div class="field"><label>Aviso para o cliente (pode ajustar antes de enviar)</label><textarea id="ag-av-txt" rows="15" style="width:100%">${esc(txt)}</textarea></div>
-    <div class="dlg-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="ag-av-fechar" style="margin-right:auto">Fechar</button><button type="button" class="btn" id="ag-av-zap">${zap ? 'Abrir no WhatsApp' : 'WhatsApp (escolher contato)'}</button><button type="button" class="btn primary" id="ag-av-copiar">Copiar aviso</button></div>`;
+    <div class="dlg-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="ag-av-fechar" style="margin-right:auto">Fechar</button><button type="button" class="btn" id="ag-av-os">Ordem de serviço</button><button type="button" class="btn" id="ag-av-zap">${zap ? 'Abrir no WhatsApp' : 'WhatsApp (escolher contato)'}</button><button type="button" class="btn primary" id="ag-av-copiar">Copiar aviso</button></div>`;
   $('#ag-av-fechar').onclick = ()=>d.close();
+  $('#ag-av-os').onclick = ()=>agOS(j);
   $('#ag-av-zap').onclick = ()=>window.open(`https://wa.me/${zap}?text=${encodeURIComponent($('#ag-av-txt').value)}`, '_blank', 'noopener');
   $('#ag-av-copiar').onclick = async ()=>{ const t = $('#ag-av-txt'); try{ await navigator.clipboard.writeText(t.value); toast('Aviso copiado. Cole no WhatsApp ou no e-mail.'); }catch(e){ t.select(); toast('Selecione o texto e copie.', true); } };
   d.showModal();
@@ -3067,7 +3109,7 @@ function agEditar(id, pre){
     <div class="hintbox bad full" id="ag-erro" hidden></div></div>
     <datalist id="ag-clis">${(DB.ht_cli||[]).filter(c=>c.ativo).sort((a,b)=>a.nome.localeCompare(b.nome)).map(c=>`<option value="${esc(c.nome)}">${esc(c.cidade || '')}</option>`).join('')}</datalist>
     <datalist id="ag-cids">${cidades.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-    <div class="dlg-actions" style="flex-wrap:wrap">${id ? '<button type="button" class="btn" id="ag-excluir" style="margin-right:auto">Excluir</button>' : ''}${id && (j.status === 'agendado' || j.status === 'confirmado') ? '<button type="button" class="btn" id="ag-aviso">Aviso ao cliente</button>' : ''}<button type="button" class="btn" id="ag-fechar">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div></form>`;
+    <div class="dlg-actions" style="flex-wrap:wrap">${id ? '<button type="button" class="btn" id="ag-excluir" style="margin-right:auto">Excluir</button>' : ''}${id && (j.status === 'agendado' || j.status === 'confirmado') ? '<button type="button" class="btn" id="ag-aviso">Aviso ao cliente</button>' : ''}${id && j.status !== 'cancelado' ? '<button type="button" class="btn" id="ag-os">Ordem de serviço</button>' : ''}<button type="button" class="btn" id="ag-fechar">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div></form>`;
   const f = $('#form-ag');
   const preenche = forcar=>{
     const c = agCliente({ cliente:f.cliente.value }), info = $('#ag-info');
@@ -3082,6 +3124,7 @@ function agEditar(id, pre){
   f.veic.onchange = ()=>{ f.fixo.checked = !!f.veic.value; };
   $('#ag-fechar').onclick = ()=>d.close();
   if($('#ag-aviso')) $('#ag-aviso').onclick = ()=>agAviso(j, 'Aviso de agendamento');
+  if($('#ag-os')) $('#ag-os').onclick = ()=>agOS(j);
   if(id) $('#ag-excluir').onclick = async ()=>{ if(!confirm(`Excluir o agendamento de ${j.cliente} em ${dBR(j.data)}? (Para só desmarcar e manter o registro, use o status “Cancelado”.)`)) return;
     try{ const v = j.veic, dt = String(j.data); await dbDelete('ht_agendamentos', 'id', id); DB.ht_ag = DB.ht_ag.filter(x=>x.id !== id); await agRenumera(dt, v); d.close(); AG.desfazer = null; agDesenha(); }catch(e){ toast('Erro: ' + e.message, true); } };
   f.onsubmit = async e=>{
