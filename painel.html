@@ -3029,6 +3029,22 @@ function agFichaCliente(id, receita){
 
 /* ---- janelas de edição ---- */
 function agDialogo(){ let d = $('#dlg-ag'); if(!d){ d = document.createElement('dialog'); d.id = 'dlg-ag'; document.body.appendChild(d); } if(d.open) d.close(); d.classList.remove('larga'); d.oncancel = null; return d; }
+// aviso de agendamento concluído: aparece na tela com o texto pronto para mandar ao cliente
+function agAviso(j, titulo){
+  const c = agCliente(j), data = String(j.data), hora = String(j.hora_marcada || j.hora_prevista || '').slice(0, 5), n = j.ciclos || 1;
+  const txt = ['*Agendamento concluído* ✅', '', `Olá! O tratamento térmico HT de ${j.cliente} está agendado.`, '',
+    `Data: ${dBR(data)} (${diaSem(data)})`, hora ? `${j.hora_marcada ? 'Horário' : 'Horário previsto'}: ${hora}` : null, j.cidade ? `Cidade: ${j.cidade}` : null,
+    n > 1 ? `Tratamentos: ${n}` : null, j.quant ? `Quantidade: ${j.quant}` : null, '', `Importante: ${HTO_CANCELAMENTO}`, '',
+    'MANN Tratamentos Fitossanitários · EXATA Ambiental', EMPRESA.fone].filter(x=>x !== null).join('\n');
+  const tel = String((c && c.telefone) || '').replace(/\D/g, ''), zap = tel.length >= 10 && tel.length <= 13 ? (tel.length <= 11 ? '55' + tel : tel) : '';
+  const d = agDialogo();
+  d.innerHTML = `<h3>${titulo || '✅ Agendamento concluído'}</h3><div class="field"><label>Aviso para o cliente (pode ajustar antes de enviar)</label><textarea id="ag-av-txt" rows="15" style="width:100%">${esc(txt)}</textarea></div>
+    <div class="dlg-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="ag-av-fechar" style="margin-right:auto">Fechar</button><button type="button" class="btn" id="ag-av-zap">${zap ? 'Abrir no WhatsApp' : 'WhatsApp (escolher contato)'}</button><button type="button" class="btn primary" id="ag-av-copiar">Copiar aviso</button></div>`;
+  $('#ag-av-fechar').onclick = ()=>d.close();
+  $('#ag-av-zap').onclick = ()=>window.open(`https://wa.me/${zap}?text=${encodeURIComponent($('#ag-av-txt').value)}`, '_blank', 'noopener');
+  $('#ag-av-copiar').onclick = async ()=>{ const t = $('#ag-av-txt'); try{ await navigator.clipboard.writeText(t.value); toast('Aviso copiado. Cole no WhatsApp ou no e-mail.'); }catch(e){ t.select(); toast('Selecione o texto e copie.', true); } };
+  d.showModal();
+}
 function agEditar(id, pre){
   const j = id ? DB.ht_ag.find(x=>x.id === id) : { data:AG.data, ciclos:1, duracao_min:240, status:'agendado', fixo:false, ...pre };
   if(!j) return;
@@ -3051,7 +3067,7 @@ function agEditar(id, pre){
     <div class="hintbox bad full" id="ag-erro" hidden></div></div>
     <datalist id="ag-clis">${(DB.ht_cli||[]).filter(c=>c.ativo).sort((a,b)=>a.nome.localeCompare(b.nome)).map(c=>`<option value="${esc(c.nome)}">${esc(c.cidade || '')}</option>`).join('')}</datalist>
     <datalist id="ag-cids">${cidades.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-    <div class="dlg-actions">${id ? '<button type="button" class="btn" id="ag-excluir" style="margin-right:auto">Excluir</button>' : ''}<button type="button" class="btn" id="ag-fechar">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div></form>`;
+    <div class="dlg-actions" style="flex-wrap:wrap">${id ? '<button type="button" class="btn" id="ag-excluir" style="margin-right:auto">Excluir</button>' : ''}${id && (j.status === 'agendado' || j.status === 'confirmado') ? '<button type="button" class="btn" id="ag-aviso">Aviso ao cliente</button>' : ''}<button type="button" class="btn" id="ag-fechar">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div></form>`;
   const f = $('#form-ag');
   const preenche = forcar=>{
     const c = agCliente({ cliente:f.cliente.value }), info = $('#ag-info');
@@ -3065,6 +3081,7 @@ function agEditar(id, pre){
   if(id) agMostraRota(id);
   f.veic.onchange = ()=>{ f.fixo.checked = !!f.veic.value; };
   $('#ag-fechar').onclick = ()=>d.close();
+  if($('#ag-aviso')) $('#ag-aviso').onclick = ()=>agAviso(j, 'Aviso de agendamento');
   if(id) $('#ag-excluir').onclick = async ()=>{ if(!confirm(`Excluir o agendamento de ${j.cliente} em ${dBR(j.data)}? (Para só desmarcar e manter o registro, use o status “Cancelado”.)`)) return;
     try{ const v = j.veic, dt = String(j.data); await dbDelete('ht_agendamentos', 'id', id); DB.ht_ag = DB.ht_ag.filter(x=>x.id !== id); await agRenumera(dt, v); d.close(); AG.desfazer = null; agDesenha(); }catch(e){ toast('Erro: ' + e.message, true); } };
   f.onsubmit = async e=>{
@@ -3085,11 +3102,15 @@ function agEditar(id, pre){
         ciclos:Math.min(10, Math.max(1, parseInt(f.ciclos.value, 10) || 1)), duracao_min:Math.round((parseFloat(f.horas.value) || 4) * 60), quant:f.quant.value.trim() || null, material:f.material.value.trim() || null, obs:f.obs.value.trim() || null };
       if(mudouLugar){ row.ordem = veic ? Math.max(0, ...agDoVeic(data, veic).map(x=>x.ordem || 0)) + 1 : null; row.hora_prevista = null; row.operador = veic ? (agVeic(data, veic).operador || null) : null; }
       const antes = id ? { v:j.veic, data:String(j.data) } : null;
+      // o aviso aparece em agendamento novo ou remarcado (data ou hora marcada)
+      const avisar = (row.status === 'agendado' || row.status === 'confirmado') && (!id || antes.data !== data || (j.hora_marcada || null) !== row.hora_marcada);
+      let salvo = j;
       if(id){ await dbUpdate('ht_agendamentos', { ...row, ...carimbo() }, 'id', id); Object.assign(j, row); }
-      else { const novo = { id:uid('ag'), ...row, criado_por:USER || 'Escritório' }; await dbInsert('ht_agendamentos', [novo]); DB.ht_ag.push(novo); }
+      else { salvo = { id:uid('ag'), ...row, criado_por:USER || 'Escritório' }; await dbInsert('ht_agendamentos', [salvo]); DB.ht_ag.push(salvo); }
       if(antes && (antes.v !== veic || antes.data !== data)) await agRenumera(antes.data, antes.v);
       await agRenumera(data, veic);
       d.close(); AG.data = data; AG.desfazer = null; toast('Agendamento salvo.'); agDesenha();
+      if(avisar) agAviso(salvo);
     }catch(err){ console.error(err); erro('Não foi possível salvar: ' + err.message); }
   };
   d.showModal();
