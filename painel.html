@@ -3042,7 +3042,6 @@ function agOsDocumento(j, im){
 header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #e31e24;padding-bottom:8px}header img{height:34px;margin-right:12px;vertical-align:middle}header .t{text-align:right}header h1{margin:0;font-size:17px}header .t div{font-size:11px;color:#555;margin-top:2px}
 h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;background:#231f20;color:#fff;padding:4px 8px;margin:10px 0 0}
 .g{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid #bbb}.c{border:1px solid #bbb;border-width:0 1px 1px 0;padding:4px 8px;min-height:32px}.c span{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.08em;color:#666}.c b{display:block;min-height:15px;font-size:12.5px;overflow-wrap:anywhere}.d{grid-column:span 2}.f{grid-column:1/-1}
-table{width:100%;border-collapse:collapse;table-layout:fixed}th:first-child{width:46px}th,td{border:1px solid #bbb;padding:4px 6px;font-size:10.5px;text-align:left}td{height:26px}
 .chk{display:flex;flex-wrap:wrap;gap:6px 18px;border:1px solid #bbb;border-top:0;padding:7px 8px}.chk span::before,.op::before{content:"";display:inline-block;width:11px;height:11px;border:1px solid #231f20;margin-right:5px;vertical-align:-2px;font-size:10px;line-height:9px;font-weight:700;text-align:center}.chk span.on::before,.op.on::before{content:"✓"}.op{font-style:normal;font-weight:700;margin-right:14px;display:inline-block}
 @media screen{.chk span,.op{cursor:pointer}[contenteditable]{cursor:text}[contenteditable]:hover{background:#fff6d6}[contenteditable]:focus{background:#fff2b8;outline:1px solid #d9a400}}
 .lin{border:1px solid #bbb;border-top:0;height:52px;padding:4px 8px;white-space:pre-line}.ass{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:38px}.ass div{border-top:1px solid #231f20;text-align:center;padding-top:4px;font-size:10.5px}
@@ -3053,8 +3052,6 @@ footer{margin-top:10px;font-size:9.5px;color:#666;text-align:center}
 <h2>Agendamento</h2><div class="g">${campo('Data', `${dBR(data)} (${diaSem(data)})`)}${campo(j.hora_marcada ? 'Hora marcada' : 'Hora prevista', hora)}${campo('Veículo', [j.veic, vei.placa].filter(Boolean).join(' · '))}${campo('Operador', operador)}</div>
 <h2>Serviço</h2><div class="g">${campo('Material', j.material, 'd')}${campo('Quantidade', j.quant, 'd')}${campo('Tratamentos (ciclos)', String(n))}${campo('Horas por ciclo', String((j.duracao_min || 240) / 60).replace('.', ','))}<div class="c d"><span>Padrão</span><div><i class="op">NIMF 15 (56 °C / 30 min)</i><i class="op">Americano (72 °C / 75 min)</i></div></div>${campo('Observações', obs, 'f')}</div>
 <h2>Conferir no local</h2><div class="chk"><span>Energia 220 V</span><span>Energia 380 V</span><span>Empilhadeira disponível</span><span>Espaço para a lona (7,5 × 2,8 × 3 m)</span><span>Auxiliar para marcação</span><span>Material separado e gradeado</span></div>
-<h2>Execução</h2><div class="g">${campo('Chegada no cliente', '')}${campo('Saída do cliente', '')}${campo('Km na chegada', '')}${campo('Gás consumido', '')}</div>
-<table><thead><tr><th>Ciclo</th><th>Nº do ciclo (marca)</th><th>Início do aquecimento</th><th>Início do tratamento</th><th>Fim</th><th>Quantidade tratada</th></tr></thead><tbody>${Array.from({ length:Math.max(2, n) }, (_, k)=>`<tr><td>${k + 1}º</td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}</tbody></table>
 <h2>Ocorrências</h2><div class="lin"></div>
 <div class="ass"><div>Operador${operador ? ' · ' + esc(operador) : ''}</div><div>Responsável no cliente (nome e assinatura)</div></div>
 <footer>MANN Tratamentos Fitossanitários · EXATA Ambiental · MAPA ${HTO_CRED.p} · ${HTO_CRED.s} · ${esc(EMPRESA.fone)}</footer></body></html>`;
@@ -3071,7 +3068,7 @@ async function agOS(j){
     fr.onload = ()=>{
       // a folha pode ser ajustada antes de imprimir: texto nos campos e clique para marcar as caixas
       const doc = fr.contentDocument;
-      doc.querySelectorAll('.c b, td:not(:first-child), .lin').forEach(x=>{ x.contentEditable = 'true'; });
+      doc.querySelectorAll('.c b, .lin').forEach(x=>{ x.contentEditable = 'true'; });
       // o campo inteiro é clicável, não só a linha do valor
       doc.querySelectorAll('.c').forEach(x=>{ x.onclick = e=>{ const b = x.querySelector('b'); if(b && !b.contains(e.target)) b.focus(); }; });
       doc.querySelectorAll('.chk span, .op').forEach(x=>{ x.onclick = ()=>x.classList.toggle('on'); });
