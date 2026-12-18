@@ -3030,13 +3030,13 @@ function agFichaCliente(id, receita){
 /* ---- janelas de edição ---- */
 function agDialogo(){ let d = $('#dlg-ag'); if(!d){ d = document.createElement('dialog'); d.id = 'dlg-ag'; document.body.appendChild(d); } if(d.open) d.close(); d.classList.remove('larga'); d.oncancel = null; return d; }
 // ordem de serviço do agendamento: uma folha A4 com os dados preenchidos (no banco fica só o número, na tabela ht_os)
-// número: 3 primeiros caracteres da placa + sequência por veículo, dado na primeira emissão (função ht_os_numero)
+// número: 3 primeiros caracteres da placa + sequência do veículo no ano + ano do tratamento (ex.: TQV12027), dado na primeira emissão (função ht_os_numero)
 function agOsDocumento(j, im, numero){
   const c = agCliente(j) || {}, data = String(j.data), n = Math.max(1, j.ciclos || 1), vei = j.veic ? VEIC_NOME(j.veic) : {};
   const operador = j.operador || (j.veic ? agVeic(data, j.veic).operador : ''), hora = String(j.hora_marcada || j.hora_prevista || '').slice(0, 5);
   const obs = j.obs && !/^Importado/.test(j.obs) ? j.obs : '';
   const campo = (rot, val, cls = '')=>`<div class="c ${cls}"><span>${rot}</span><b>${esc(val || '')}</b></div>`;
-  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${esc(numero)}</title><style>
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>OS - ${esc(numero)}</title><style>
 @page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0 auto;padding:16px;max-width:760px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#231f20;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{body{padding:0;max-width:none}}
 header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #e31e24;padding-bottom:8px}header img{height:34px;margin-right:12px;vertical-align:middle}header .t{text-align:right}header h1{margin:0;font-size:17px}header .t div{font-size:11px;color:#555;margin-top:2px}
@@ -3077,7 +3077,7 @@ async function agOS(j){
       doc.querySelectorAll('.chk span, .op').forEach(x=>{ x.onclick = ()=>x.classList.toggle('on'); });
       b.disabled = false; }; fr.srcdoc = html;
     // o nome do PDF é o número da ordem (o navegador usa o título da página)
-    b.onclick = ()=>{ const antes = document.title; document.title = numero; fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(()=>{ document.title = antes; }, 1000); };
+    b.onclick = ()=>{ const antes = document.title; document.title = 'OS - ' + numero; fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(()=>{ document.title = antes; }, 1000); };
   }catch(e){ console.error(e); semFolha('Não foi possível montar a ordem de serviço: ' + e.message); }
 }
 // aviso de agendamento concluído: aparece na tela com o texto pronto para mandar ao cliente
