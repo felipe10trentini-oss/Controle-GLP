@@ -2368,7 +2368,7 @@ const HTO_CANCELAMENTO = 'Caso o tratamento agendado seja cancelado no dia da ex
 function htoNovo(){
   const m = LS.get('ho-memoria', {}) || {};
   return { cli:'', cnpj:'', data:'', hora:'', cidade:'', cep:'', cepLido:'', cidDica:'', end:'', deslm:'v', obs:'', ac:'', tel:'', sede:'c', padrao:'n', cred:m.cred || 'p', mat:HTO_MAT[0], qtd:'', vtrat:'', qtrat:1, v220:true, v380:true, vkm:m.vkm || '', pedon:true, pedsoma:false,
-    alion:false, ali:m.ali || '', alip:2, alid:1, hoson:false, hos:m.hos || '', hosp:2, hosn:1, val:15, desc:'', desct:'p', descb:'a', pag:'À vista, na emissão da nota fiscal', numero:'' };
+    alion:false, ali:m.ali || '', alip:2, alid:1, hoson:false, hos:m.hos || '', hosp:2, hosn:1, val:15, desc:'', desct:'p', descb:'a', pag:'Boleto 7 dias', numero:'' };
 }
 function htoPontoSede(k){
   const s = HTO_SEDES[k], b = (DB.ht_bases||[]).find(x=>normHt(x.nome).includes(normHt(s.cid)));
