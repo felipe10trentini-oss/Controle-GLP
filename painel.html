@@ -2367,7 +2367,7 @@ const HTO_CRED = { p:'BR-PR0765', s:'BR-SC0649' };
 const HTO_CANCELAMENTO = 'Caso o tratamento agendado seja cancelado no dia da execução, será cobrado o valor de 50% do tratamento.';
 function htoNovo(){
   const m = LS.get('ho-memoria', {}) || {};
-  return { cli:'', cnpj:'', cidade:'', cep:'', cepLido:'', cidDica:'', end:'', deslm:'v', obs:'', ac:'', tel:'', sede:'c', padrao:'n', cred:m.cred || 'p', mat:HTO_MAT[0], qtd:'', vtrat:'', qtrat:1, v220:true, v380:true, vkm:m.vkm || '', pedon:true, pedsoma:false,
+  return { cli:'', cnpj:'', data:'', hora:'', cidade:'', cep:'', cepLido:'', cidDica:'', end:'', deslm:'v', obs:'', ac:'', tel:'', sede:'c', padrao:'n', cred:m.cred || 'p', mat:HTO_MAT[0], qtd:'', vtrat:'', qtrat:1, v220:true, v380:true, vkm:m.vkm || '', pedon:true, pedsoma:false,
     alion:false, ali:m.ali || '', alip:2, alid:1, hoson:false, hos:m.hos || '', hosp:2, hosn:1, val:15, desc:'', desct:'p', descb:'a', pag:'À vista, na emissão da nota fiscal', numero:'' };
 }
 function htoPontoSede(k){
@@ -2444,6 +2444,8 @@ function htoForm(){
       <p class="hint" style="margin:8px 0 0">Nome, CNPJ, cidade e endereço vêm do cadastro de clientes do Agendamento. Com o CEP ou o endereço, o sistema identifica a cidade sozinho; confira antes de gerar.</p></div>
 
     <div class="card"><h4>2 · Tratamento HT</h4><div class="fgrid">
+      <div class="field"><label>Data do tratamento</label>${inp('data', 'type="date"')}</div>
+      <div class="field"><label>Horário do tratamento</label>${inp('hora', 'type="time"')}</div>
       <div class="field"><label>Padrão do tratamento</label>${sel('padrao', [['n', 'NIMF 15 · 56 °C por 30 min'], ['a', 'Padrão americano · 72 °C por 75 min']])}</div>
       <div class="field"><label>Material</label>${sel('mat', HTO_MAT.map(x=>[x, x]))}</div>
       <div class="field"><label>Valor do tratamento (R$ por tratamento)</label>${inp('vtrat', 'type="number" step="0.01" min="0" placeholder="Ex.: 1800,00"')}</div>
@@ -2532,7 +2534,7 @@ function htoAtualiza(){
   if(e.r.km != null && e.rOutra.km != null) dica.textContent = e.r.km <= e.rOutra.km ? 'É a sede mais próxima deste cliente.' : `Atenção: a ${HTO_SEDES[e.outra].nome} fica mais perto (${N0(e.rOutra.km / 2)} km contra ${N0(e.r.km / 2)} km de ida).`; else dica.textContent = '';
   $('#ho-ped').textContent = e.r.km == null ? 'Informe a cidade do cliente para calcular.' : e.pedCalc == null ? 'Não foi possível calcular os pedágios deste trajeto.' : e.pedCalc > 0 ? `Pedágios no trajeto, ida e volta: R$ ${BRL(e.pedCalc)}` : 'Nenhuma praça de pedágio neste trajeto.';
   $('#ho-vkm-box').style.display = o.deslm === 'v' ? '' : 'none'; $('#ho-ali-box').style.opacity = o.alion ? 1 : .45; $('#ho-hos-box').style.opacity = o.hoson ? 1 : .45;
-  const falta = []; if(o.deslm === 'v' && e.vkm == null) falta.push('o valor do deslocamento (R$/km)'); if(e.trat == null) falta.push('o valor do tratamento'); if(o.alion && e.aliV == null) falta.push('o valor da alimentação'); if(o.hoson && e.hosV == null) falta.push('o valor da hospedagem');
+  const falta = []; if(!o.data) falta.push('a data do tratamento'); if(!o.hora) falta.push('o horário do tratamento'); if(o.deslm === 'v' && e.vkm == null) falta.push('o valor do deslocamento (R$/km)'); if(e.trat == null) falta.push('o valor do tratamento'); if(o.alion && e.aliV == null) falta.push('o valor da alimentação'); if(o.hoson && e.hosV == null) falta.push('o valor da hospedagem');
   if(e.r.km == null && (o.deslm === 'v' || o.pedon)) falta.push('a cidade do cliente');
   if(o.pedon && e.r.km != null && e.pedCalc == null) falta.push('os pedágios desta cidade (ainda não calculados)');
   const deslTot = e.desl != null ? e.desl + (e.soma ? e.ped : 0) : null;
@@ -2619,7 +2621,8 @@ function htoDocumento(o, e, im){
   const logos = `<div class="logos"><img src="${im.mann}" alt="Mann"><i></i><img src="${im.exata}" alt="Exata"></div>`;
   const num = `<div class="num"><b>Proposta ${esc(o.numero)}</b>Emitida em ${dBR(TODAY)} · válida até ${dBR(e.validade)}</div>`;
   const foot = n => `<div class="foot"><span><b>MANN TRATAMENTOS FITOSSANITÁRIOS · EXATA AMBIENTAL</b></span><span>Credenciada no MAPA · ${cred} · página ${n} de 2</span></div>`;
-  const dados = [o.cnpj ? `<div><span>CNPJ</span><b>${esc(o.cnpj)}</b></div>` : '', o.ac ? `<div><span>A/C</span><b>${esc(o.ac)}</b></div>` : '', o.tel ? `<div><span>Telefone</span><b>${esc(o.tel)}</b></div>` : '', end ? `<div class="w"><span>Endereço do tratamento</span><b>${esc(end)}</b></div>` : ''].join('');
+  const quando = [o.data ? dBR(o.data) : '', o.hora ? 'às ' + o.hora : ''].filter(Boolean).join(' '), quandoRot = o.data && o.hora ? 'Data e horário do tratamento' : o.data ? 'Data do tratamento' : 'Horário do tratamento';
+  const dados = [o.cnpj ? `<div><span>CNPJ</span><b>${esc(o.cnpj)}</b></div>` : '', o.ac ? `<div><span>A/C</span><b>${esc(o.ac)}</b></div>` : '', o.tel ? `<div><span>Telefone</span><b>${esc(o.tel)}</b></div>` : '', quando ? `<div><span>${quandoRot}</span><b>${esc(quando)}</b></div>` : '', end ? `<div class="w"><span>Endereço do tratamento</span><b>${esc(end)}</b></div>` : ''].join('');
   const p1 = `<section class="pg">
     <div class="top">${logos}${num}</div>
     <div class="hero"><div class="hero-t"><span class="eyebrow">Proposta comercial</span><h1>Tratamento térmico <em>HT</em> para exportação</h1><p>Câmara térmica montada no pátio da sua empresa, para a sua carga de madeira seguir para o exterior sem retenção no destino.</p><div class="chips"><span>NIMF 15 · ISPM 15</span><span class="r">MAPA ${cred}</span></div></div>
@@ -2643,7 +2646,7 @@ function htoDocumento(o, e, im){
     <div class="sec" style="margin-top:22px"><span class="eyebrow">Investimento</span><h2>Valores desta proposta</h2>
       <table class="inv"><thead><tr><th>Descrição</th><th class="n">Qtd.</th><th class="n">Valor unit.</th><th class="n">Total</th></tr></thead><tbody>${linhas.join('')}</tbody></table>
       <div class="total-box"><span>Valor total${o.deslm === 's' ? '<small>+ deslocamento, cobrado à parte</small>' : ''}</span><b>${brl(e.total)}</b></div>
-      <div class="cond"><div><span>Forma de pagamento</span><b>${esc(o.pag || '—')}</b></div><div><span>Prazo de execução</span><b>Agendamento com até 24 h de antecedência</b></div><div><span>Validade da proposta</span><b>${dBR(e.validade)}</b></div></div><div class="obs"><span>Observações</span><p><b>Cancelamento:</b> ${HTO_CANCELAMENTO}</p>${obs ? `<p>${esc(obs)}</p>` : ''}</div></div>
+      <div class="cond"><div><span>Forma de pagamento</span><b>${esc(o.pag || '—')}</b></div><div><span>${quando ? quandoRot : 'Prazo de execução'}</span><b>${quando ? esc(quando) : 'Agendamento com até 24 h de antecedência'}</b></div><div><span>Validade da proposta</span><b>${dBR(e.validade)}</b></div></div><div class="obs"><span>Observações</span><p><b>Cancelamento:</b> ${HTO_CANCELAMENTO}</p>${obs ? `<p>${esc(obs)}</p>` : ''}</div></div>
     <div class="cta"><div><h2>Pronto para exportar com segurança?</h2><p>Aprovou a proposta? Fale com a nossa equipe e agende o tratamento.</p></div><div class="ct"><b>${esc(EMPRESA.fone)}</b><br>WhatsApp <em>${esc(EMPRESA.zap)}</em><br>${esc(EMPRESA.site)}</div></div>
     ${foot(2)}</section>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proposta ${esc(o.numero)} - ${esc(o.cli)}</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><style>${HTO_CSS}</style></head><body>${p1}${p2}</body></html>`;
