@@ -2456,6 +2456,7 @@ function htoForm(){
 
     <div class="card"><h4>3 · Despesas adicionais</h4><p class="hint" style="margin:-4px 0 12px">Ficam separadas do tratamento HT, num bloco próprio da proposta. Marque só o que será cobrado.</p>
       <div class="ho-desp"><b>Deslocamento</b>
+        <div class="field" style="margin:8px 0 0"><label>Cidade de destino</label><input data-ho="cidade" list="ho-cids" value="${esc(o.cidade)}" autocomplete="off" placeholder="Digite a cidade do cliente"></div>
         <div class="field" style="margin:8px 0 0"><label>Como sai na proposta</label>${sel('deslm', [['v', 'Cobrar, com o valor calculado'], ['s', 'Cobrar, sem informar o valor (só o aviso)'], ['n', 'Não cobrar']])}</div>
         <div class="field" style="margin:8px 0"><label>Sai de (sede)</label>${sel('sede', [['c', `${HTO_SEDES.c.nome} · ${HTO_SEDES.c.end}`], ['l', `${HTO_SEDES.l.nome} · ${HTO_SEDES.l.end}`]])}<span class="mini muted" id="ho-sede-dica"></span></div>
         <div class="ho-rota"><div><span>Trajeto</span><b id="ho-trajeto">—</b></div><div><span>Ida e volta</span><b id="ho-km">—</b></div><div><span>Tempo de estrada</span><b id="ho-min">—</b></div></div>
@@ -2479,7 +2480,8 @@ function htoForm(){
     if(k === 'cli'){ el.onchange = ()=>{ ler(); htoPreencheCliente(); }; return; }
     if(k === 'cep'){ el.oninput = ()=>{ ler(); htoBuscaCep(o.cep); }; return; }
     if(k === 'end'){ el.oninput = ()=>{ ler(); }; el.onchange = ()=>{ ler(); htoLeEndereco(); }; return; }
-    if(k === 'cidade'){ el.oninput = ()=>{ ler(); o.cidDica = ''; htoAtualiza(); }; el.onchange = ()=>{ ler(); htoSugereSede(); htoAtualiza(); }; return; }
+    // a cidade aparece no bloco 1 e no 3: o que se digita num vai para o outro
+    if(k === 'cidade'){ const copia = ()=>$$('[data-ho="cidade"]').forEach(x=>{ if(x !== el) x.value = el.value; }); el.onfocus = ()=>el.select(); el.oninput = ()=>{ ler(); copia(); o.cidDica = ''; $('#ho-cid-dica').textContent = ''; htoAtualiza(); }; el.onchange = ()=>{ ler(); copia(); htoSugereSede(); htoAtualiza(); }; return; }
     el.oninput = ()=>{ ler(); htoAtualiza(); }; el.onchange = ()=>{ ler(); htoAtualiza(); };
   });
   $('#ho-gerar').onclick = ()=>{ if(!o.cli.trim()){ toast('Informe o cliente.', true); return; } o.numero = 'HT-' + TODAY.replace(/-/g, '') + '-' + new Date().toTimeString().slice(0, 5).replace(':', ''); AG.orcVer = true; agOrcamento(); window.scrollTo(0, 0); };
@@ -2493,7 +2495,7 @@ function htoSugereSede(){
 // põe na tela a cidade (e a rua, se o endereço estiver vazio) identificada pelo CEP ou pelo endereço
 function htoMostraCidade(cidade, dica){
   const o = AG.orc; if(cidade) o.cidade = cidade; o.cidDica = dica;
-  const campo = (k, v)=>{ const el = $(`[data-ho="${k}"]`); if(el) el.value = v; };
+  const campo = (k, v)=>$$(`[data-ho="${k}"]`).forEach(el=>{ el.value = v; });
   campo('cidade', o.cidade); campo('end', o.end); if($('#ho-cid-dica')) $('#ho-cid-dica').textContent = dica;
   if(cidade) htoSugereSede();
   if($('#ho-resumo')) htoAtualiza();
@@ -2528,7 +2530,7 @@ function htoPreencheCliente(){
 function htoAtualiza(){
   const o = AG.orc, e = htoCalc(o), sedeNome = HTO_SEDES[o.sede].nome;
   LS.set('ho-memoria', { vkm:o.vkm, ali:o.ali, hos:o.hos, cred:o.cred });
-  $('#ho-trajeto').textContent = e.r.km == null ? 'informe a cidade' : `${e.S.cid} → ${o.cidade || '?'}`;
+  $('#ho-trajeto').textContent = e.r.km == null ? (o.cidade ? 'cidade não encontrada' : 'informe a cidade') : `${e.S.cid} → ${o.cidade || '?'}`;
   $('#ho-km').textContent = e.r.km == null ? '—' : N0(e.r.km) + ' km'; $('#ho-min').textContent = e.r.min == null ? '—' : htoTempo(e.r.min);
   const dica = $('#ho-sede-dica');
   if(e.r.km != null && e.rOutra.km != null) dica.textContent = e.r.km <= e.rOutra.km ? 'É a sede mais próxima deste cliente.' : `Atenção: a ${HTO_SEDES[e.outra].nome} fica mais perto (${N0(e.rOutra.km / 2)} km contra ${N0(e.r.km / 2)} km de ida).`; else dica.textContent = '';
