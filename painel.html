@@ -2364,18 +2364,44 @@ const HTO_MAT = ['Paletes de madeira','Caixas e engradados','Calços e estiva','
 const HTO_PADRAO = { n:'56 °C por 30 min (NIMF 15)', a:'72 °C por 75 min (padrão americano)' };
 const HTO_PAD = { n:{ t:56, m:30, nome:'NIMF 15' }, a:{ t:72, m:75, nome:'Padrão americano' } };
 const HTO_CRED = { p:'BR-PR0765', s:'BR-SC0649' };
+const HTO_CANCELAMENTO = 'Caso o tratamento agendado seja cancelado no dia da execução, será cobrado o valor de 50% do tratamento.';
 function htoNovo(){
   const m = LS.get('ho-memoria', {}) || {};
-  return { cli:'', cnpj:'', cidade:'', end:'', ac:'', tel:'', sede:'c', padrao:'n', cred:m.cred || 'p', mat:HTO_MAT[0], qtd:'', vtrat:'', qtrat:1, v220:true, v380:true, vkm:m.vkm || '', pedon:true, pedsoma:false,
+  return { cli:'', cnpj:'', cidade:'', cep:'', cepLido:'', cidDica:'', end:'', deslon:true, obs:'', ac:'', tel:'', sede:'c', padrao:'n', cred:m.cred || 'p', mat:HTO_MAT[0], qtd:'', vtrat:'', qtrat:1, v220:true, v380:true, vkm:m.vkm || '', pedon:true, pedsoma:false,
     alion:false, ali:m.ali || '', alip:2, alid:1, hoson:false, hos:m.hos || '', hosp:2, hosn:1, val:15, desc:'', desct:'p', descb:'a', pag:'À vista, na emissão da nota fiscal', numero:'' };
 }
 function htoPontoSede(k){
   const s = HTO_SEDES[k], b = (DB.ht_bases||[]).find(x=>normHt(x.nome).includes(normHt(s.cid)));
   return (b && agPontoBase(b)) || pontoCidade(s.cid);
 }
-// distância, tempo e pedágios (ida e volta) da sede escolhida até o cliente, pela mesma tabela da rota
+/* cidades do Paraná: pr-cidades.json traz, de cada sede, [km ida, min, km volta, min, praças ida, praças volta] */
+async function htoCidades(){
+  if(AG.orcPR) return AG.orcPR;
+  const r = await fetch('pr-cidades.json'); if(!r.ok) throw new Error('lista de cidades');
+  return AG.orcPR = new Map((await r.json()).cidades.map(c=>[normHt(c.n), c]));
+}
+const htoNomesCidades = ()=>[...new Set([...(AG.orcPR ? [...AG.orcPR.values()].map(c=>c.n) : []), ...(DB.ht_cid||[]).map(c=>c.nome)])].sort((a, b)=>a.localeCompare(b));
+function htoSomaPracas(ids){
+  const grupos = new Set();
+  return ids.map(id=>(DB.ht_ped||[]).find(p=>p.id === id)).reduce((s, p)=>{ if(!p || p.ativo === false || (p.grupo && grupos.has(p.grupo))) return s; if(p.grupo) grupos.add(p.grupo); return s + (+p.valor); }, 0);
+}
+// cidade escrita no endereço: vale a seguida de “PR” ou a última que não seja nome de rua ou bairro
+function htoCidadeDoTexto(txt){
+  const s = ' ' + normHt(txt) + ' ', achadas = [];
+  htoNomesCidades().forEach(nome=>{ const k = ' ' + normHt(nome) + ' '; for(let i = s.indexOf(k); i >= 0; i = s.indexOf(k, i + 1)) achadas.push({ nome, i, f:i + k.length - 1 }); });
+  const rua = /(^| )(rua|r|avenida|av|rodovia|rod|travessa|tv|alameda|praca|estrada|bairro|jardim|jd|vila|vl|parque|linha|colonia)( d[aeo]s?)? ?$/;
+  const validas = achadas.filter(a=>!achadas.some(b=>b !== a && b.i <= a.i && b.f >= a.f && b.f - b.i > a.f - a.i) && !rua.test(s.slice(0, a.i))).sort((a, b)=>a.i - b.i);
+  const comUf = validas.filter(a=>/^ pr( |$)/.test(s.slice(a.f)));
+  const v = (comUf.length ? comUf : validas).pop(); return v ? v.nome : null;
+}
+// distância, tempo e pedágios (ida e volta) da sede escolhida até o cliente
 function htoRota(o, sede){
-  const cli = agCliente({ cliente:o.cli }), a = htoPontoSede(sede), b = agPonto({ cliente_id:cli ? cli.id : null, cliente:o.cli, cidade:o.cidade });
+  const cli = agCliente({ cliente:o.cli }), nomeCid = o.cidade || (cli && cli.cidade), atendida = agCidade(nomeCid), pr = AG.orcPR && AG.orcPR.get(normHt(nomeCid)), M = agCfg('matriz');
+  if(pr && !(atendida && M && M.cidades.includes(atendida.nome))){
+    const [ki, mi, kv, mv, pi, pv] = pr[sede];
+    return { km:ki + kv, min:(mi + mv) * 1.15, ped:pi && pv ? htoSomaPracas(pi) + htoSomaPracas(pv) : null };
+  }
+  const a = htoPontoSede(sede), b = agPonto({ cliente_id:cli ? cli.id : null, cliente:o.cli, cidade:o.cidade });
   if(!a || !b) return { km:null, min:null, ped:null, a, b };
   const ida = agViagem(a, b), volta = agViagem(b, a), p1 = agPracas(a, b), p2 = agPracas(b, a);
   return { km:ida.km + volta.km, min:ida.min + volta.min, ped:(p1 === null || p2 === null) ? null : [...p1, ...p2].reduce((s, p)=>s + (+p.valor), 0), a, b };
@@ -2384,8 +2410,8 @@ function htoCalc(o){
   const n = v => { const x = parseFloat(String(v).replace(',', '.')); return isNaN(x) ? null : x; }, int = (v, d) => Math.max(1, parseInt(v, 10) || d);
   const r = htoRota(o, o.sede), outra = o.sede === 'c' ? 'l' : 'c', rOutra = htoRota(o, outra);
   const vkm = n(o.vkm), vtrat = n(o.vtrat), q = int(o.qtrat, 1), trat = vtrat == null ? null : vtrat * q;
-  const desl = vkm == null || r.km == null ? null : r.km * vkm;
-  const pedCalc = r.ped, ped = o.pedon && pedCalc ? pedCalc : 0, soma = !!(ped && o.pedsoma);
+  const desl = !o.deslon || vkm == null || r.km == null ? null : r.km * vkm;
+  const pedCalc = r.ped, ped = o.pedon && pedCalc ? pedCalc : 0, soma = !!(ped && o.pedsoma && o.deslon);
   const aliV = n(o.ali), aliP = int(o.alip, 1), aliD = int(o.alid, 1), ali = o.alion && aliV != null ? aliV * aliP * aliD : 0;
   const hosV = n(o.hos), hosP = int(o.hosp, 1), hosN = int(o.hosn, 1), hos = o.hoson && hosV != null ? hosV * hosP * hosN : 0;
   const despesas = (desl || 0) + ped + ali + hos, bruto = (trat || 0) + despesas;
@@ -2400,6 +2426,7 @@ const htoTempo = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60
 
 function agOrcamento(){
   if(!AG.orc) AG.orc = htoNovo();
+  if(!AG.orcPR && !AG.orcPRfalhou) htoCidades().then(()=>{ if(AG.tab === 'orcamento' && !AG.orcVer) htoForm(); }).catch(e=>{ AG.orcPRfalhou = true; console.error(e); toast('Não foi possível carregar as cidades do Paraná.', true); });
   if(AG.orcVer) htoProposta(); else htoForm();
 }
 function htoForm(){
@@ -2410,10 +2437,11 @@ function htoForm(){
   <div class="ho-cols"><div>
     <div class="card"><h4>1 · Cliente</h4><div class="fgrid">
       <div class="field full"><label>Cliente (escolha da lista ou digite um novo)</label><input data-ho="cli" list="ho-clis" value="${esc(o.cli)}" autocomplete="off"><datalist id="ho-clis">${clis.map(c=>`<option value="${esc(c.nome)}">${esc(c.cidade || '')}</option>`).join('')}</datalist></div>
-      <div class="field"><label>CNPJ</label>${inp('cnpj')}</div><div class="field"><label>Cidade do tratamento</label><input data-ho="cidade" list="ho-cids" value="${esc(o.cidade)}"><datalist id="ho-cids">${(DB.ht_cid||[]).map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist></div>
-      <div class="field full"><label>Endereço do tratamento</label>${inp('end')}</div>
-      <div class="field"><label>A/C (contato)</label>${inp('ac')}</div><div class="field"><label>Telefone</label>${inp('tel')}</div></div>
-      <p class="hint" style="margin:8px 0 0">Nome, CNPJ, cidade e endereço vêm do cadastro de clientes do Agendamento; confira antes de gerar.</p></div>
+      <div class="field"><label>CNPJ</label>${inp('cnpj')}</div><div class="field"><label>A/C (contato)</label>${inp('ac')}</div>
+      <div class="field full"><label>Endereço do tratamento</label>${inp('end', 'placeholder="Rua, número, bairro, cidade"')}</div>
+      <div class="field"><label>CEP</label>${inp('cep', 'inputmode="numeric" maxlength="9" placeholder="00000-000"')}</div><div class="field"><label>Cidade do tratamento</label><input data-ho="cidade" list="ho-cids" value="${esc(o.cidade)}"><datalist id="ho-cids">${htoNomesCidades().map(n=>`<option value="${esc(n)}">`).join('')}</datalist><span class="mini muted" id="ho-cid-dica">${esc(o.cidDica)}</span></div>
+      <div class="field"><label>Telefone</label>${inp('tel')}</div></div>
+      <p class="hint" style="margin:8px 0 0">Nome, CNPJ, cidade e endereço vêm do cadastro de clientes do Agendamento. Com o CEP ou o endereço, o sistema identifica a cidade sozinho; confira antes de gerar.</p></div>
 
     <div class="card"><h4>2 · Tratamento HT</h4><div class="fgrid">
       <div class="field"><label>Padrão do tratamento</label>${sel('padrao', [['n', 'NIMF 15 · 56 °C por 30 min'], ['a', 'Padrão americano · 72 °C por 75 min']])}</div>
@@ -2425,10 +2453,10 @@ function htoForm(){
       <div class="field full"><label>Energia elétrica disponível no local do cliente</label><div style="display:flex;gap:22px;flex-wrap:wrap">${chk('v220', '220 V')}${chk('v380', '380 V')}</div><span class="mini muted">Entra na lista “O que precisamos de você” da proposta.</span></div></div></div>
 
     <div class="card"><h4>3 · Despesas adicionais</h4><p class="hint" style="margin:-4px 0 12px">Ficam separadas do tratamento HT, num bloco próprio da proposta. Marque só o que será cobrado.</p>
-      <div class="ho-desp"><b>Deslocamento</b> <span class="mini muted">(sempre cobrado)</span>
+      <div class="ho-desp">${chk('deslon', '<b>Cobrar o deslocamento</b>')}
         <div class="field" style="margin:8px 0"><label>Sai de (sede)</label>${sel('sede', [['c', `${HTO_SEDES.c.nome} · ${HTO_SEDES.c.end}`], ['l', `${HTO_SEDES.l.nome} · ${HTO_SEDES.l.end}`]])}<span class="mini muted" id="ho-sede-dica"></span></div>
         <div class="ho-rota"><div><span>Trajeto</span><b id="ho-trajeto">—</b></div><div><span>Ida e volta</span><b id="ho-km">—</b></div><div><span>Tempo de estrada</span><b id="ho-min">—</b></div></div>
-        <div class="field"><label>Qual o valor do deslocamento? (R$ por km rodado)</label>${inp('vkm', 'type="number" step="0.01" min="0" placeholder="Ex.: 3,50"')}</div></div>
+        <div class="field" id="ho-vkm-box"><label>Qual o valor do deslocamento? (R$ por km rodado)</label>${inp('vkm', 'type="number" step="0.01" min="0" placeholder="Ex.: 3,50"')}</div></div>
       <div class="ho-desp"><b>Pedágios</b> <span class="mini muted">(calculados pelo sistema, pela rota)</span><div class="hintbox" id="ho-ped" style="margin:8px 0"></div>${chk('pedon', 'Cobrar os pedágios na proposta')}<br>${chk('pedsoma', 'Somar ao valor do deslocamento (uma linha só)')}</div>
       <div class="ho-desp">${chk('alion', '<b>Alimentação</b>')}<div class="fgrid3" id="ho-ali-box"><div class="field"><label>R$ por pessoa/dia</label>${inp('ali', 'type="number" step="0.01" min="0"')}</div><div class="field"><label>Pessoas</label>${inp('alip', 'type="number" min="1"')}</div><div class="field"><label>Dias</label>${inp('alid', 'type="number" min="1"')}</div></div></div>
       <div class="ho-desp">${chk('hoson', '<b>Hospedagem</b>')}<div class="fgrid3" id="ho-hos-box"><div class="field"><label>R$ por pessoa/noite</label>${inp('hos', 'type="number" step="0.01" min="0"')}</div><div class="field"><label>Pessoas</label>${inp('hosp', 'type="number" min="1"')}</div><div class="field"><label>Noites</label>${inp('hosn', 'type="number" min="1"')}</div></div></div></div>
@@ -2437,7 +2465,8 @@ function htoForm(){
       <div class="field"><label>Validade (dias)</label>${inp('val', 'type="number" min="1"')}</div>
       <div class="field"><label>Desconto</label><div style="display:flex;gap:8px">${inp('desc', 'type="number" step="0.01" min="0" placeholder="0,00"')}${sel('desct', [['p', '%'], ['v', 'R$']])}</div></div>
       <div class="field"><label>Aplicar o desconto sobre</label>${sel('descb', [['a', 'O total (tratamento + despesas)'], ['t', 'Somente o tratamento HT']])}</div>
-      <div class="field"><label>Forma de pagamento</label>${inp('pag')}</div></div></div>
+      <div class="field"><label>Forma de pagamento</label>${inp('pag')}</div>
+      <div class="field full"><label>Observações (saem na proposta)</label><span class="mini muted">A cláusula de cancelamento no dia (50% do tratamento) já sai em todas as propostas.</span><textarea data-ho="obs" rows="3" maxlength="400" placeholder="Opcional. Até 400 caracteres.">${esc(o.obs)}</textarea></div></div></div>
   </div>
   <div class="card ho-resumo"><h4>Resumo do orçamento</h4><div id="ho-resumo"></div>
     <button class="btn primary" id="ho-gerar" style="width:100%;margin-top:10px">Gerar proposta</button><button class="btn" id="ho-limpar" style="width:100%;margin-top:8px">Novo orçamento (limpar)</button>
@@ -2445,18 +2474,53 @@ function htoForm(){
   $$('[data-ho]').forEach(el=>{
     const k = el.dataset.ho, ler = ()=>{ o[k] = el.type === 'checkbox' ? el.checked : el.value; };
     if(k === 'cli'){ el.onchange = ()=>{ ler(); htoPreencheCliente(); }; return; }
+    if(k === 'cep'){ el.oninput = ()=>{ ler(); htoBuscaCep(o.cep); }; return; }
+    if(k === 'end'){ el.oninput = ()=>{ ler(); }; el.onchange = ()=>{ ler(); htoLeEndereco(); }; return; }
+    if(k === 'cidade'){ el.oninput = ()=>{ ler(); o.cidDica = ''; htoAtualiza(); }; el.onchange = ()=>{ ler(); htoSugereSede(); htoAtualiza(); }; return; }
     el.oninput = ()=>{ ler(); htoAtualiza(); }; el.onchange = ()=>{ ler(); htoAtualiza(); };
   });
   $('#ho-gerar').onclick = ()=>{ if(!o.cli.trim()){ toast('Informe o cliente.', true); return; } o.numero = 'HT-' + TODAY.replace(/-/g, '') + '-' + new Date().toTimeString().slice(0, 5).replace(':', ''); AG.orcVer = true; agOrcamento(); window.scrollTo(0, 0); };
   $('#ho-limpar').onclick = ()=>{ if(confirm('Limpar o orçamento e começar outro?')){ AG.orc = htoNovo(); AG.orcVer = false; agOrcamento(); } };
   htoAtualiza();
 }
+function htoSugereSede(){
+  const o = AG.orc, a = htoRota(o, 'c'), b = htoRota(o, 'l');
+  if(a.km != null && b.km != null){ o.sede = a.km <= b.km ? 'c' : 'l'; const s = $('[data-ho="sede"]'); if(s) s.value = o.sede; }
+}
+// põe na tela a cidade (e a rua, se o endereço estiver vazio) identificada pelo CEP ou pelo endereço
+function htoMostraCidade(cidade, dica){
+  const o = AG.orc; if(cidade) o.cidade = cidade; o.cidDica = dica;
+  const campo = (k, v)=>{ const el = $(`[data-ho="${k}"]`); if(el) el.value = v; };
+  campo('cidade', o.cidade); campo('end', o.end); if($('#ho-cid-dica')) $('#ho-cid-dica').textContent = dica;
+  if(cidade) htoSugereSede();
+  if($('#ho-resumo')) htoAtualiza();
+}
+// consulta pública de CEP (ViaCEP): só o número do CEP é enviado
+async function htoBuscaCep(texto){
+  const o = AG.orc, cep = String(texto||'').replace(/\D/g, '');
+  if(cep.length !== 8){ if(o.cepLido){ o.cepLido = ''; htoMostraCidade(null, ''); } return; }
+  if(cep === o.cepLido) return; o.cepLido = cep;
+  try{
+    const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`); if(!r.ok) throw new Error('CEP ' + r.status);
+    const d = await r.json(); if(AG.orc !== o || o.cepLido !== cep) return;
+    if(d.erro){ htoMostraCidade(null, 'CEP não encontrado; informe a cidade.'); return; }
+    if(!o.end.trim()) o.end = [d.logradouro, d.bairro].filter(Boolean).join(', ');
+    htoMostraCidade(d.localidade, d.uf === 'PR' ? 'Cidade identificada pelo CEP.' : `CEP de ${d.localidade}/${d.uf}, fora do Paraná.`);
+  }catch(e){ console.error(e); if(AG.orc === o){ o.cepLido = ''; htoMostraCidade(null, 'Não foi possível consultar o CEP agora.'); } }
+}
+function htoLeEndereco(){
+  const o = AG.orc, cep = o.end.match(/\b\d{5}-?\d{3}\b/);
+  if(cep && !o.cep){ o.cep = cep[0]; const el = $('[data-ho="cep"]'); if(el) el.value = o.cep; htoBuscaCep(o.cep); return; }
+  if(o.cep.replace(/\D/g, '').length === 8 && o.cidDica.includes('CEP')) return;   // o CEP vale mais que o texto
+  const c = htoCidadeDoTexto(o.end); if(c) htoMostraCidade(c, 'Cidade identificada pelo endereço.');
+}
 function htoPreencheCliente(){
   const o = AG.orc, c = agCliente({ cliente:o.cli });
-  if(c){ o.cli = c.nome; o.cnpj = c.cnpj || ''; o.cidade = c.cidade || ''; o.end = c.endereco || ''; o.ac = c.contato || ''; o.tel = c.telefone || ''; }
+  if(c){ o.cli = c.nome; o.cnpj = c.cnpj || ''; o.cidade = c.cidade || ''; o.end = c.endereco || ''; o.ac = c.contato || ''; o.tel = c.telefone || ''; o.cep = (String(o.end).match(/\b\d{5}-?\d{3}\b/) || [''])[0]; o.cepLido = ''; o.cidDica = ''; if(!o.cidade) o.cidade = htoCidadeDoTexto(o.end) || ''; }
   // sugere a sede mais próxima
   const a = htoRota(o, 'c'), b = htoRota(o, 'l'); if(a.km != null && b.km != null) o.sede = a.km <= b.km ? 'c' : 'l';
   htoForm();
+  if(c && o.cep && !o.cidade) htoBuscaCep(o.cep);
 }
 function htoAtualiza(){
   const o = AG.orc, e = htoCalc(o), sedeNome = HTO_SEDES[o.sede].nome;
@@ -2466,16 +2530,17 @@ function htoAtualiza(){
   const dica = $('#ho-sede-dica');
   if(e.r.km != null && e.rOutra.km != null) dica.textContent = e.r.km <= e.rOutra.km ? 'É a sede mais próxima deste cliente.' : `Atenção: a ${HTO_SEDES[e.outra].nome} fica mais perto (${N0(e.rOutra.km / 2)} km contra ${N0(e.r.km / 2)} km de ida).`; else dica.textContent = '';
   $('#ho-ped').textContent = e.r.km == null ? 'Informe a cidade do cliente para calcular.' : e.pedCalc == null ? 'Não foi possível calcular os pedágios deste trajeto.' : e.pedCalc > 0 ? `Pedágios no trajeto, ida e volta: R$ ${BRL(e.pedCalc)}` : 'Nenhuma praça de pedágio neste trajeto.';
-  $('#ho-ali-box').style.opacity = o.alion ? 1 : .45; $('#ho-hos-box').style.opacity = o.hoson ? 1 : .45;
-  const falta = []; if(e.vkm == null) falta.push('o valor do deslocamento (R$/km)'); if(e.trat == null) falta.push('o valor do tratamento'); if(o.alion && e.aliV == null) falta.push('o valor da alimentação'); if(o.hoson && e.hosV == null) falta.push('o valor da hospedagem');
-  if(e.r.km == null) falta.push('a cidade do cliente');
+  $('#ho-vkm-box').style.opacity = o.deslon ? 1 : .45; $('#ho-ali-box').style.opacity = o.alion ? 1 : .45; $('#ho-hos-box').style.opacity = o.hoson ? 1 : .45;
+  const falta = []; if(o.deslon && e.vkm == null) falta.push('o valor do deslocamento (R$/km)'); if(e.trat == null) falta.push('o valor do tratamento'); if(o.alion && e.aliV == null) falta.push('o valor da alimentação'); if(o.hoson && e.hosV == null) falta.push('o valor da hospedagem');
+  if(e.r.km == null && (o.deslon || o.pedon)) falta.push('a cidade do cliente');
+  if(o.pedon && e.r.km != null && e.pedCalc == null) falta.push('os pedágios desta cidade (ainda não calculados)');
   const deslTot = e.desl != null ? e.desl + (e.soma ? e.ped : 0) : null;
   $('#ho-resumo').innerHTML = `
     <div class="ho-bloco">Tratamento HT</div>
     <div class="ho-linha"><div>${e.q} tratamento(s) × ${e.vtrat != null ? brl(e.vtrat) : '—'}<small>${HTO_PADRAO[o.padrao]}</small></div><b>${e.trat != null ? brl(e.trat) : '—'}</b></div>
     ${e.desc && e.soTrat ? `<div class="ho-linha"><div>${esc(e.descRot)}</div><b>− ${brl(e.desc)}</b></div><div class="ho-linha sub"><span>Tratamento com desconto</span><b>${brl((e.trat || 0) - e.desc)}</b></div>` : ''}
     <div class="ho-bloco">Despesas adicionais</div>
-    <div class="ho-linha"><div>Deslocamento${e.soma ? ' + pedágios' : ''}<small>${e.r.km != null ? N0(e.r.km) : '—'} km (ida e volta) × ${e.vkm != null ? brl(e.vkm) : '—'}/km${e.soma ? ' + ' + brl(e.ped) + ' de pedágios' : ''}</small></div><b>${deslTot != null ? brl(deslTot) : '—'}</b></div>
+    ${!o.deslon ? '' : `<div class="ho-linha"><div>Deslocamento${e.soma ? ' + pedágios' : ''}<small>${e.r.km != null ? N0(e.r.km) : '—'} km (ida e volta) × ${e.vkm != null ? brl(e.vkm) : '—'}/km${e.soma ? ' + ' + brl(e.ped) + ' de pedágios' : ''}</small></div><b>${deslTot != null ? brl(deslTot) : '—'}</b></div>`}
     ${e.ped > 0 && !e.soma ? `<div class="ho-linha"><div>Pedágios<small>calculados pela rota</small></div><b>${brl(e.ped)}</b></div>` : ''}
     ${o.alion ? `<div class="ho-linha"><div>Alimentação<small>${e.aliP} pessoa(s) × ${e.aliD} dia(s) × ${e.aliV != null ? brl(e.aliV) : '—'}</small></div><b>${e.aliV != null ? brl(e.ali) : '—'}</b></div>` : ''}
     ${o.hoson ? `<div class="ho-linha"><div>Hospedagem<small>${e.hosP} pessoa(s) × ${e.hosN} noite(s) × ${e.hosV != null ? brl(e.hosV) : '—'}</small></div><b>${e.hosV != null ? brl(e.hos) : '—'}</b></div>` : ''}
@@ -2532,6 +2597,9 @@ table.inv{width:100%;border-collapse:collapse;margin-top:16px;border-radius:10px
 .cta{margin:auto 44px 24px;background:var(--ink);border-radius:16px;color:#fff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:20px;position:relative;overflow:hidden}
 .cta::before{content:"";position:absolute;right:-30px;top:-30px;width:130px;height:130px;background:var(--red);opacity:.16;border-radius:50%}
 .cta h2{color:#fff;font-size:19px;margin-bottom:5px}.cta p{color:#cfd0d2;font-size:12px;max-width:330px}.cta .ct{text-align:right;font-size:12px;line-height:1.7;position:relative}.cta .ct b{font-family:var(--t);font-size:16px;color:#fff}.cta .ct em{font-style:normal;color:#ff5a5f;font-weight:700}
+.obs{margin-top:10px;background:var(--soft);border-left:4px solid var(--red);border-radius:10px;padding:9px 14px}.obs span{display:block;font-size:9.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}.obs p{font-size:11.5px;line-height:1.4;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+.obs p+p{margin-top:4px}
+.comobs .sec h2{font-size:18px;margin-top:7px}.comobs .req{margin-top:11px;gap:7px}.comobs .req div{padding:7px 12px}.comobs table.inv{margin-top:11px}.comobs .inv td{padding:8px 14px}.comobs .total-box{padding:11px 24px;margin-top:10px}.comobs .total-box b{font-size:26px}.comobs .cond{margin-top:10px}.comobs .cond div{padding:8px 12px}.comobs .cta{padding:15px 24px;margin-bottom:12px}
 @media print{html,body{background:#fff}.pg{margin:0;box-shadow:none;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}}`;
 async function htoImagens(){
   if(AG.orcImg) return AG.orcImg;
@@ -2542,7 +2610,8 @@ async function htoImagens(){
 // proposta em 2 páginas A4 (cada .pg tem o tamanho exato da folha)
 function htoDocumento(o, e, im){
   const pad = HTO_PAD[o.padrao], cred = HTO_CRED[o.cred] || HTO_CRED.p, cidade = o.cidade || '', aInf = v => v != null ? brl(v) : 'a informar';
-  const end = [o.end, cidade && !String(o.end).includes(cidade) ? cidade : ''].filter(Boolean).join(' · ');
+  const end = [o.end, cidade && !String(o.end).includes(cidade) ? cidade : '', o.cep && !String(o.end).includes(o.cep) ? 'CEP ' + o.cep : ''].filter(Boolean).join(' · ');
+  let obs = String(o.obs || '').trim().split(/\n+/); if(obs.length > 5) obs = [...obs.slice(0, 4), obs.slice(4).join(' ')]; obs = obs.join('\n');
   const deslTot = e.despesas > 0 || e.desl != null ? brl(e.despesas) : 'a informar';
   const logos = `<div class="logos"><img src="${im.mann}" alt="Mann"><i></i><img src="${im.exata}" alt="Exata"></div>`;
   const num = `<div class="num"><b>Proposta ${esc(o.numero)}</b>Emitida em ${dBR(TODAY)} · válida até ${dBR(e.validade)}</div>`;
@@ -2560,9 +2629,9 @@ function htoDocumento(o, e, im){
       <div class="st"><i>1</i><b>Agendamento</b><span>até 24 h antes</span></div><div class="st"><i>2</i><b>Montagem</b><span>câmara no pátio</span></div><div class="st"><i>3</i><b>Tratamento</b><span>sensores monitoram</span></div><div class="st"><i>4</i><b>Carimbo</b><span>IPPC HT + lote</span></div><div class="st"><i>5</i><b>Certificado</b><span>em até 24 h</span></div></div></div>
     ${foot(1)}</section>`;
   const linhas = [`<tr><td><b>Tratamento térmico HT</b><small>${esc(o.mat)}${o.qtd ? ' · ' + esc(o.qtd) : ''}<br>${pad.t} °C por ${pad.m} min · ${pad.nome}</small></td><td class="n">${e.q}</td><td class="n">${aInf(e.vtrat)}</td><td class="n">${e.trat != null ? brl(e.trat) : '—'}</td></tr>`];
-  if(e.despesas > 0 || e.desl != null) linhas.push(`<tr><td><b>Despesas adicionais</b><small>Deslocamento da unidade móvel e demais custos da operação</small></td><td class="n">1</td><td class="n">${deslTot}</td><td class="n">${deslTot}</td></tr>`);
+  if(e.despesas > 0 || e.desl != null) linhas.push(`<tr><td><b>Despesas adicionais</b><small>${o.deslon ? 'Deslocamento da unidade móvel e demais custos da operação' : 'Custos complementares da operação'}</small></td><td class="n">1</td><td class="n">${deslTot}</td><td class="n">${deslTot}</td></tr>`);
   if(e.desc) linhas.push(`<tr class="sub"><td colspan="3">Subtotal</td><td class="n">${brl(e.bruto)}</td></tr><tr class="dsc"><td colspan="3">${esc(e.descRot)}</td><td class="n">− ${brl(e.desc)}</td></tr>`);
-  const p2 = `<section class="pg">
+  const p2 = `<section class="pg comobs">
     <div class="top p2top">${logos}${num}</div>
     <div class="sec" style="margin-top:20px"><span class="eyebrow">O que precisamos de você</span><h2>Condições para realizar o tratamento</h2><div class="req">
       <div class="full"><span><b>Energia elétrica no local: ${e.volt || 'a confirmar'}</b>, em tomada trifásica de quatro polos.</span></div>
@@ -2570,7 +2639,7 @@ function htoDocumento(o, e, im){
     <div class="sec" style="margin-top:22px"><span class="eyebrow">Investimento</span><h2>Valores desta proposta</h2>
       <table class="inv"><thead><tr><th>Descrição</th><th class="n">Qtd.</th><th class="n">Valor unit.</th><th class="n">Total</th></tr></thead><tbody>${linhas.join('')}</tbody></table>
       <div class="total-box"><span>Valor total</span><b>${brl(e.total)}</b></div>
-      <div class="cond"><div><span>Forma de pagamento</span><b>${esc(o.pag || '—')}</b></div><div><span>Prazo de execução</span><b>Agendamento com até 24 h de antecedência</b></div><div><span>Validade da proposta</span><b>${dBR(e.validade)}</b></div></div></div>
+      <div class="cond"><div><span>Forma de pagamento</span><b>${esc(o.pag || '—')}</b></div><div><span>Prazo de execução</span><b>Agendamento com até 24 h de antecedência</b></div><div><span>Validade da proposta</span><b>${dBR(e.validade)}</b></div></div><div class="obs"><span>Observações</span><p><b>Cancelamento:</b> ${HTO_CANCELAMENTO}</p>${obs ? `<p>${esc(obs)}</p>` : ''}</div></div>
     <div class="cta"><div><h2>Pronto para exportar com segurança?</h2><p>Aprovou a proposta? Fale com a nossa equipe e agende o tratamento.</p></div><div class="ct"><b>${esc(EMPRESA.fone)}</b><br>WhatsApp <em>${esc(EMPRESA.zap)}</em><br>${esc(EMPRESA.site)}</div></div>
     ${foot(2)}</section>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proposta ${esc(o.numero)} - ${esc(o.cli)}</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"><style>${HTO_CSS}</style></head><body>${p1}${p2}</body></html>`;
